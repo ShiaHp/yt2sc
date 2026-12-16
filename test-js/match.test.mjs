@@ -7,7 +7,7 @@ const src = (title, artists, duration) => ({ title, artists, duration });
 const cand = (id, title, user, duration, pubArtist = "") => ({ id, url: `https://soundcloud.com/x/${id}`, title, user, pubArtist, duration });
 const st = (s, c) => evaluate(s, c).status;
 
-test("fuzz giống rapidfuzz", () => {
+test("fuzz matches rapidfuzz", () => {
   assert.equal(ratio("abc", "abc"), 100);
   assert.equal(Math.round(ratio("this is a test", "this is a test!")), 97);
   assert.equal(partialRatio("sheeran", "edsheeranofficial"), 100);
@@ -35,13 +35,13 @@ test("tags", () => {
   assert.deepEqual([...tags("Alive")], []);
 });
 
-test("bản chính thức / reupload / kênh VEVO", () => {
+test("official upload / reupload / VEVO channel", () => {
   assert.equal(st(src("Shape of You", ["Ed Sheeran"], 234), cand(1, "Shape of You", "Ed Sheeran", 234)), "ok");
   assert.equal(st(src("Lạc Trôi", ["Sơn Tùng M-TP"], 233), cand(2, "Sơn Tùng M-TP - Lạc Trôi (Official)", "nhac viet 247", 235)), "ok");
   assert.equal(st(src("Ed Sheeran - Shape of You (Official Music Video)", ["EdSheeranVEVO"], 263), cand(3, "Shape of You", "Ed Sheeran", 264)), "ok");
 });
 
-test("loại cover / remix / nightcore / lệch thời lượng", () => {
+test("rejects cover / remix / nightcore / wrong duration", () => {
   const s = src("Shape of You", ["Ed Sheeran"], 234);
   assert.equal(st(s, cand(4, "Shape of You (Cover)", "someone", 234)), "reject");
   assert.equal(st(s, cand(5, "Ed Sheeran - Shape of You (Remix)", "dj", 234)), "reject");
@@ -49,7 +49,7 @@ test("loại cover / remix / nightcore / lệch thời lượng", () => {
   assert.equal(st(s, cand(7, "Shape of You", "Ed Sheeran", 300)), "reject");
 });
 
-test("cover: đúng người thì nhận, khác người thì bỏ", () => {
+test("cover: same performer accepted, others rejected", () => {
   const s = src("Hãy Trao Cho Anh (Cover by Hương Ly)", ["Hương Ly"], 250);
   assert.equal(st(s, cand(8, "Hãy Trao Cho Anh - Hương Ly Cover", "Huong Ly", 251)), "ok");
   assert.equal(st(s, cand(10, "Hãy Trao Cho Anh (Cover)", "Minh Anh", 250)), "reject");
@@ -59,7 +59,7 @@ test("cover: đúng người thì nhận, khác người thì bỏ", () => {
   assert.equal(st(s2, cand(18, "Perfect Ed Sheeran - Drum Cover By Mina Makar (Boyce Avenue Acoustic Cover)", "Mina Makar", 258)), "reject");
 });
 
-test("review: người đăng lạ, bản live, MV dài hơn", () => {
+test("review: unknown uploader, live version, longer MV rip", () => {
   const s = src("Shape of You", ["Ed Sheeran"], 234);
   assert.equal(st(s, cand(12, "Shape of You", "user839201", 234)), "review");
   assert.equal(st(s, cand(13, "Shape of You (Live)", "Ed Sheeran", 238)), "review");
@@ -67,13 +67,13 @@ test("review: người đăng lạ, bản live, MV dài hơn", () => {
   assert.equal(st(src("Em Của Ngày Hôm Qua", ["Sơn Tùng M-TP"], 223), cand(24, "Em của ngày hôm qua - The voice 2015 - Sơn Tùng M-TP", "We Love MTP", 221)), "review");
 });
 
-test("tên ca sĩ ngắn", () => {
+test("short artist names", () => {
   const s = src("Dynamite", ["BTS"], 199);
   assert.equal(st(s, cand(14, "BTS - Dynamite", "kpop daily", 199)), "ok");
   assert.equal(st(s, cand(15, "Dynamite", "Taio Cruz", 203)), "reject");
 });
 
-test("các biến thể mix/edit/lofi", () => {
+test("mix / edit / lofi variants", () => {
   const s = src("Ngày Mai Người Ta Lấy Chồng", ["Thành Đạt"], 296);
   assert.equal(st(s, cand(16, "Ngày Mai Người Ta Lấy Chồng(Drill Mix) - Thành Đạt", "AMAJ7ING", 290)), "reject");
   assert.equal(st(s, cand(17, "Ngày Mai Người Ta Lấy Chồng (Vinahouse) - Thành Đạt", "dj", 296)), "reject");

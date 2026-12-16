@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>yt2sc: YouTube Music → SoundCloud</title>
@@ -11,115 +11,115 @@
   <header class="top">
     <div class="brand">yt2sc <span class="muted">YouTube Music → SoundCloud</span></div>
     <div class="conn">
-      <span class="pill" id="yt-pill">YT Music: chưa kiểm tra</span>
-      <span class="pill" id="sc-pill">SoundCloud: chưa kiểm tra</span>
-      <button id="btn-check" class="ghost">Kiểm tra kết nối</button>
+      <span class="pill" id="yt-pill">YT Music: not checked</span>
+      <span class="pill" id="sc-pill">SoundCloud: not checked</span>
+      <button id="btn-check" class="ghost">Check connection</button>
     </div>
   </header>
 
   <div id="banner" class="banner" hidden>
     <p id="banner-text"></p>
     <div class="row">
-      <button id="banner-open">Mở tab SoundCloud</button>
-      <button id="banner-continue" class="primary">Tiếp tục</button>
-      <button id="banner-stop" class="ghost">Dừng</button>
+      <button id="banner-open">Open SoundCloud tab</button>
+      <button id="banner-continue" class="primary">Continue</button>
+      <button id="banner-stop" class="ghost">Stop</button>
     </div>
   </div>
 
   <nav class="steps">
-    <button data-step="1" class="active">1. Playlist <span class="count" id="nav-1"></span></button>
-    <button data-step="2">2. Tìm bài <span class="count" id="nav-2"></span></button>
-    <button data-step="3">3. Duyệt <span class="count" id="nav-3"></span></button>
-    <button data-step="4">4. Đẩy lên SoundCloud <span class="count" id="nav-4"></span></button>
+    <button data-step="1" class="active">1. Playlists <span class="count" id="nav-1"></span></button>
+    <button data-step="2">2. Match <span class="count" id="nav-2"></span></button>
+    <button data-step="3">3. Review <span class="count" id="nav-3"></span></button>
+    <button data-step="4">4. Push to SoundCloud <span class="count" id="nav-4"></span></button>
   </nav>
 
   <main>
-    <!-- 1. Playlist -->
+    <!-- 1. Playlists -->
     <section data-panel="1">
       <div class="row">
-        <button id="btn-library" class="primary">Tải danh sách playlist từ thư viện</button>
-        <input id="link-input" placeholder="hoặc dán link playlist YouTube Music…" size="48">
-        <button id="btn-add-link">Thêm</button>
+        <button id="btn-library" class="primary">Load playlists from your library</button>
+        <input id="link-input" placeholder="or paste a YouTube Music playlist link…" size="48">
+        <button id="btn-add-link">Add</button>
       </div>
-      <p class="hint">Chọn playlist muốn chuyển. Playlist ≤ 500 bài → tạo playlist trên SoundCloud; &gt; 500 bài → Like từng bài
-        (SoundCloud chỉ cho 500 bài/playlist). Đổi được ở cột "Đích".</p>
+      <p class="hint">Tick the playlists to move. Playlists with up to 500 tracks → a playlist on SoundCloud; more than 500 →
+        each track is liked (SoundCloud allows 500 tracks per playlist). Change it in the "Target" column.</p>
       <table class="grid">
         <thead><tr>
-          <th><input type="checkbox" id="chk-all" title="Chọn tất cả"></th>
-          <th>Playlist</th><th class="num">Số bài</th><th>Đã tải bài</th><th>Đích</th><th class="num">Đã khớp</th>
+          <th><input type="checkbox" id="chk-all" title="Select all"></th>
+          <th>Playlist</th><th class="num">Tracks</th><th>Tracks loaded</th><th>Target</th><th class="num">Matched</th>
         </tr></thead>
-        <tbody id="pl-body"><tr><td colspan="6" class="muted">Chưa có playlist. Bấm "Tải danh sách playlist từ thư viện".</td></tr></tbody>
+        <tbody id="pl-body"><tr><td colspan="6" class="muted">No playlists yet. Click "Load playlists from your library".</td></tr></tbody>
       </table>
       <div class="row">
-        <button id="btn-load" class="primary">Tải bài của các playlist đã chọn</button>
-        <button id="btn-reload" class="ghost" title="Tải lại cả playlist đã tải trước đó (khi bạn vừa thêm bài trên YT)">Tải lại tất cả</button>
+        <button id="btn-load" class="primary">Load tracks of selected playlists</button>
+        <button id="btn-reload" class="ghost" title="Reload playlists loaded before too (after adding tracks on YouTube Music)">Reload all</button>
         <span class="job-controls" data-job="load"></span>
         <span id="load-status" class="muted"></span>
       </div>
     </section>
 
-    <!-- 2. Tìm bài -->
+    <!-- 2. Match -->
     <section data-panel="2" hidden>
       <div class="stats" id="match-stats"></div>
       <div class="bar"><div id="match-bar"></div></div>
       <div class="row">
-        <button id="btn-match" class="primary">Bắt đầu tìm</button>
-        <label><input type="checkbox" id="retry-notfound"> tìm lại bài ❌ không tìm thấy</label>
-        <label><input type="checkbox" id="retry-error" checked> tìm lại bài lỗi</label>
+        <button id="btn-match" class="primary">Start matching</button>
+        <label><input type="checkbox" id="retry-notfound"> retry ❌ not found</label>
+        <label><input type="checkbox" id="retry-error" checked> retry errors</label>
         <span class="job-controls" data-job="match"></span>
         <span id="match-eta" class="muted"></span>
       </div>
-      <p class="hint">Có thể đóng tab này giữa chừng: mở lại và bấm "Bắt đầu tìm" để làm tiếp. Mỗi bài mất khoảng 1–2 giây.</p>
+      <p class="hint">You can close this tab midway: open it again and click "Start matching" to continue. Each track takes about 1–2 seconds.</p>
       <ol class="log" id="match-log"></ol>
     </section>
 
-    <!-- 3. Duyệt -->
+    <!-- 3. Review -->
     <section data-panel="3" hidden>
       <div class="row">
         <div class="seg" id="review-filter">
-          <button data-f="review" class="active">⚠️ Cần duyệt</button>
-          <button data-f="notfound">❌ Không tìm thấy</button>
-          <button data-f="error">💥 Lỗi</button>
-          <button data-f="ok">✅ Tự khớp</button>
-          <button data-f="manual">👍 Đã duyệt</button>
-          <button data-f="skip">🚫 Bỏ qua</button>
+          <button data-f="review" class="active">⚠️ To review</button>
+          <button data-f="notfound">❌ Not found</button>
+          <button data-f="error">💥 Errors</button>
+          <button data-f="ok">✅ Matched</button>
+          <button data-f="manual">👍 Approved</button>
+          <button data-f="skip">🚫 Skipped</button>
         </div>
-        <input id="review-search" placeholder="Lọc theo tên bài / ca sĩ…" size="28">
+        <input id="review-search" placeholder="Filter by title / artist…" size="28">
       </div>
-      <p class="hint">Chỉ bài ✅ và 👍 được đẩy lên SoundCloud. Bấm ▶ để nghe thử trên SoundCloud trước khi chọn.</p>
+      <p class="hint">Only ✅ and 👍 tracks are pushed to SoundCloud. Click ▶ to listen on SoundCloud before choosing.</p>
       <div id="review-list"></div>
       <div class="row pager" id="review-pager"></div>
     </section>
 
-    <!-- 4. Đẩy lên -->
+    <!-- 4. Push -->
     <section data-panel="4" hidden>
       <div class="row">
-        <label>Playlist mới:
-          <select id="opt-sharing"><option value="private">Riêng tư</option><option value="public">Công khai</option></select>
+        <label>New playlists:
+          <select id="opt-sharing"><option value="private">Private</option><option value="public">Public</option></select>
         </label>
-        <label>Giãn cách mỗi lượt like: <input id="opt-like-interval" type="number" min="1" max="30" step="0.5" value="2" size="4"> giây</label>
+        <label>Delay between likes: <input id="opt-like-interval" type="number" min="1" max="30" step="0.5" value="2" size="4"> seconds</label>
       </div>
       <table class="grid">
-        <thead><tr><th>Playlist</th><th>Đích</th><th class="num">Sẽ thêm</th><th>Tiến độ</th><th>Trên SoundCloud</th></tr></thead>
+        <thead><tr><th>Playlist</th><th>Target</th><th class="num">To add</th><th>Progress</th><th>On SoundCloud</th></tr></thead>
         <tbody id="push-body"></tbody>
       </table>
       <div class="row">
-        <button id="btn-selftest">Kiểm tra trước (tạo + xoá 1 playlist thử)</button>
-        <button id="btn-push" class="primary">Bắt đầu đẩy lên SoundCloud</button>
+        <button id="btn-selftest">Test first (create + delete a test playlist)</button>
+        <button id="btn-push" class="primary">Start pushing to SoundCloud</button>
         <span class="job-controls" data-job="push"></span>
         <span id="push-eta" class="muted"></span>
       </div>
-      <p class="hint">Chạy lại không tạo trùng playlist và không like lại bài đã like. Để tab này mở trong lúc chạy
-        (like ~5.000 bài mất khoảng 3 giờ).</p>
+      <p class="hint">Running again never creates duplicate playlists or re-likes tracks. Keep this tab open while it runs
+        (liking ~5,000 tracks takes about 3 hours).</p>
       <ol class="log" id="push-log"></ol>
     </section>
   </main>
 
   <footer>
-    <button id="btn-backup" class="ghost">Sao lưu dữ liệu (.json)</button>
-    <label class="ghost filebtn">Khôi phục…<input type="file" id="file-restore" accept=".json" hidden></label>
-    <button id="btn-wipe" class="ghost danger">Xoá toàn bộ dữ liệu</button>
-    <span class="muted">Dữ liệu chỉ lưu trong trình duyệt này.</span>
+    <button id="btn-backup" class="ghost">Back up data (.json)</button>
+    <label class="ghost filebtn">Restore…<input type="file" id="file-restore" accept=".json" hidden></label>
+    <button id="btn-wipe" class="ghost danger">Delete all data</button>
+    <span class="muted">Data is stored only in this browser.</span>
   </footer>
   <div id="toast" class="toast" hidden></div>
 </body>

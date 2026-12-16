@@ -1,19 +1,19 @@
-// Các bước chuyển: tải playlist -> tìm bài -> duyệt -> đẩy lên SoundCloud.
-// Không gọi chrome.* hay hẹn giờ trực tiếp: nhận yt, sc, persist, emit qua ctx để test được.
+// The steps: load playlists -> match tracks -> review -> push to SoundCloud.
+// No direct chrome.* calls or timers: yt, sc, persist and emit come in through ctx, so this is testable.
 import { matchTrack } from "./match.js";
 import { simplify } from "./sctrack.js";
 import { parsePlaylistRef, trackKey } from "./ytparse.js";
 
-export const LIMIT = 500; // SoundCloud: tối đa 500 bài / playlist
+export const LIMIT = 500; // SoundCloud: at most 500 tracks per playlist
 const CHUNK = 100;
 
 export class Stopped extends Error {
   constructor() {
-    super("Đã dừng");
+    super("Stopped");
   }
 }
 
-/** Tạm dừng / tiếp tục / dừng hẳn một job đang chạy. */
+/** Pause / resume / stop a running job. */
 export class Runner {
   constructor() {
     this.paused = false;
@@ -74,10 +74,10 @@ function storeTracks(ctx, p, data) {
   ctx.persist.savePlaylist(p);
 }
 
-// ---------------------------------------------------------------- 1. playlist
+// ---------------------------------------------------------------- 1. playlists
 export async function loadLibrary(ctx) {
   const list = await ctx.yt.libraryPlaylists();
-  // "Liked Music" mặc định không chọn (thường rất lớn); bật lại được trong bảng.
+  // "Liked Music" is unselected by default (usually huge); it can be ticked in the table.
   for (const info of list) upsertPlaylist(ctx, info, { selected: info.id !== "LM" });
   return list.length;
 }
@@ -105,8 +105,8 @@ export async function loadTracks(ctx, runner, { force = false } = {}) {
   return todo.length;
 }
 
-// ---------------------------------------------------------------- 2. tìm bài
-/** Bài cần tìm, không trùng, theo thứ tự playlist. */
+// ---------------------------------------------------------------- 2. matching
+/** Tracks still to match, without duplicates, in playlist order. */
 export function todoTracks(state, retry = []) {
   const seen = new Set();
   const out = [];
@@ -154,24 +154,24 @@ export async function matchAll(ctx, runner, { retry = [] } = {}) {
   ctx.emit("match-done", {});
 }
 
-// ---------------------------------------------------------------- 3. duyệt
+// ---------------------------------------------------------------- 3. review
 export async function decide(ctx, key, action, arg) {
   const m = ctx.state.matches.get(key);
-  if (!m) throw new Error("bài này chưa được tìm");
+  if (!m) throw new Error("this track has not been matched yet");
   if (action === "accept") {
-    if (!m.best) throw new Error("không có bài để nhận");
+    if (!m.best) throw new Error("there is no candidate to accept");
     m.status = "manual";
   } else if (action === "choose") {
     const c = m.candidates[arg];
-    if (!c) throw new Error("không có ứng viên này");
+    if (!c) throw new Error("no such candidate");
     Object.assign(m, { best: c, score: c.score, status: "manual" });
   } else if (action === "skip") {
     m.status = "skip";
   } else if (action === "link") {
-    if (!/soundcloud\.com\//.test(arg || "")) throw new Error("cần link soundcloud.com/...");
+    if (!/soundcloud\.com\//.test(arg || "")) throw new Error("a soundcloud.com/... link is needed");
     const obj = await ctx.sc.resolve(arg.trim());
-    if (obj?.kind !== "track") throw new Error("link không phải một bài (track)");
-    const c = { ...simplify(obj), status: "manual", score: null, reason: "link dán tay" };
+    if (obj?.kind !== "track") throw new Error("the link is not a track");
+    const c = { ...simplify(obj), status: "manual", score: null, reason: "pasted link" };
     m.candidates = [c, ...m.candidates.filter((x) => x.id !== c.id)].slice(0, 6);
     Object.assign(m, { best: c, score: null, status: "manual" });
   } else if (action === "research") {
@@ -179,12 +179,12 @@ export async function decide(ctx, key, action, arg) {
     ctx.persist.deleteMatch?.(key);
     return null;
   } else {
-    throw new Error(`không hiểu thao tác ${action}`);
+    throw new Error(`unknown action ${action}`);
   }
   return saveMatch(ctx, m);
 }
 
-// ---------------------------------------------------------------- 4. đẩy lên
+// ---------------------------------------------------------------- 4. push
 export function matchedIds(state, pid) {
   const out = [];
   const seen = new Set();
@@ -202,7 +202,7 @@ export function matchedIds(state, pid) {
 async function pushPlaylist(ctx, runner, p, ids, sharing) {
   const { sc, persist, emit } = ctx;
   if (ids.length > LIMIT) {
-    emit("log", { text: `${p.title}: ${ids.length} bài > ${LIMIT}, chỉ lấy ${LIMIT} bài đầu` });
+    emit("log", { text: `${p.title}: ${ids.length} tracks > ${LIMIT}, only the first ${LIMIT} are used` });
     ids = ids.slice(0, LIMIT);
   }
   let start = CHUNK;
@@ -211,11 +211,11 @@ async function pushPlaylist(ctx, runner, p, ids, sharing) {
     const created = await sc.createPlaylist(p.title, ids.slice(0, CHUNK), sharing);
     Object.assign(p, { scPlaylistId: created.id, scPlaylistUrl: created.permalink_url || null });
     persist.savePlaylist(p);
-    emit("log", { text: `Tạo playlist "${p.title}"`, url: p.scPlaylistUrl });
+    emit("log", { text: `Created playlist "${p.title}"`, url: p.scPlaylistUrl });
     start = CHUNK * 2;
     emit("push-progress", { playlist: p, done: Math.min(CHUNK, ids.length), total: ids.length });
   }
-  // PUT thay cả danh sách: tăng dần từng 100 bài để request không quá lớn.
+  // PUT replaces the whole list: grow it 100 tracks at a time so requests stay small.
   for (let end = start; end - CHUNK < ids.length; end += CHUNK) {
     await runner.gate();
     const part = ids.slice(0, Math.min(end, ids.length));
@@ -228,7 +228,7 @@ async function pushPlaylist(ctx, runner, p, ids, sharing) {
 
 async function pushLikes(ctx, runner, p, userId, ids, interval) {
   const { sc, state, persist, emit } = ctx;
-  // Like ngược để bài đầu playlist nằm trên cùng trong Likes.
+  // Like in reverse so the playlist's first track ends up on top of Likes.
   const todo = [...ids].reverse().filter((id) => !state.likes.has(id));
   const already = ids.length - todo.length;
   for (let i = 0; i < todo.length; i++) {
@@ -261,7 +261,7 @@ export async function pushAll(ctx, runner, { sharing = "private", likeInterval =
       try {
         await pushPlaylist(ctx, runner, p, ids, sharing);
       } catch (e) {
-        // playlist đã bị xoá trên SoundCloud: tạo lại một lần
+        // the playlist was deleted on SoundCloud: create it again, once
         if (!(e instanceof Stopped) && /→ 404/.test(e.message) && p.scPlaylistId) {
           p.scPlaylistId = null;
           await pushPlaylist(ctx, runner, p, ids, sharing);
@@ -274,26 +274,26 @@ export async function pushAll(ctx, runner, { sharing = "private", likeInterval =
   ctx.emit("push-done", {});
 }
 
-// ---------------------------------------------------------------- kiểm tra
+// ---------------------------------------------------------------- self-test
 export async function selftest(ctx, log) {
   const { sc } = ctx;
   const me = await sc.me();
-  log(`1. Đăng nhập SoundCloud: ${me.username}`);
+  log(`1. Signed in to SoundCloud as ${me.username}`);
   const found = await sc.searchTracks("lofi hip hop", 5);
-  if (found.length < 2) throw new Error("Tìm kiếm không trả về đủ bài để thử");
-  log(`2. Tìm kiếm OK (${found.length} kết quả)`);
+  if (found.length < 2) throw new Error("Search did not return enough tracks to test with");
+  log(`2. Search OK (${found.length} results)`);
   const ids = found.slice(0, 2).map((t) => t.id);
-  const pl = await sc.createPlaylist("yt2sc selftest (xoá được)", ids.slice(0, 1), "private");
-  log(`3. Tạo playlist riêng tư OK`);
+  const pl = await sc.createPlaylist("yt2sc self-test (safe to delete)", ids.slice(0, 1), "private");
+  log("3. Created a private playlist");
   try {
     await sc.setPlaylistTracks(pl.id, ids);
     const got = await sc.getPlaylist(pl.id);
     const n = (got.tracks || []).length || got.track_count;
-    if (n !== 2) throw new Error(`playlist có ${n} bài, mong đợi 2`);
-    log("4. Thêm bài vào playlist OK");
+    if (n !== 2) throw new Error(`playlist has ${n} tracks, expected 2`);
+    log("4. Added tracks to the playlist");
   } finally {
     await sc.deletePlaylist(pl.id);
-    log("5. Xoá playlist thử OK");
+    log("5. Deleted the test playlist");
   }
   return true;
 }

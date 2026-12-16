@@ -1,4 +1,4 @@
-// Bấm icon extension: mở (hoặc chuyển tới) trang yt2sc.
+// Clicking the extension icon opens (or switches to) the yt2sc page.
 chrome.action.onClicked.addListener(async () => {
   const url = chrome.runtime.getURL("app.html");
   const [tab] = await chrome.tabs.query({ url });

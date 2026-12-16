@@ -1,8 +1,8 @@
-// Đọc YouTube Music bằng phiên đăng nhập trong tab music.youtube.com.
+// Read YouTube Music with the login of the music.youtube.com tab.
 import { getCookie, runIn, ytInnertubeInPage, ytStatusInPage } from "./pages.js";
 import { parseContinuationPage, parseLibrary, parsePlaylistPage } from "./ytparse.js";
 
-const MAX_PAGES = 200; // 200 trang x 100 bài: đủ cho playlist 20k bài
+const MAX_PAGES = 200; // 200 pages x 100 tracks: enough for a 20k-track playlist
 
 export class YtMusic {
   async status() {
@@ -15,7 +15,7 @@ export class YtMusic {
       (await getCookie("https://music.youtube.com", "__Secure-3PAPISID"));
     const res = await runIn("yt", ytInnertubeInPage, ["browse", body, query, sapisid]);
     if (!res || res.status !== 200) {
-      throw new Error(`YouTube Music trả ${res?.status ?? "?"}: ${(res?.error || "").slice(0, 200)}`);
+      throw new Error(`YouTube Music returned ${res?.status ?? "?"}: ${(res?.error || "").slice(0, 200)}`);
     }
     return res.json;
   }
@@ -28,7 +28,7 @@ export class YtMusic {
 
   async libraryPlaylists() {
     const st = await this.status();
-    if (!st.loggedIn) throw new Error("Chưa đăng nhập music.youtube.com trong Chrome này");
+    if (!st.loggedIn) throw new Error("Not signed in to music.youtube.com in this Chrome");
     let page = parseLibrary(await this.browse({ browseId: "FEmusic_liked_playlists" }));
     const out = new Map(page.playlists.map((p) => [p.id, p]));
     const seen = new Set();

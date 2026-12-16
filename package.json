@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Extension Chrome chuyển playlist YouTube Music sang SoundCloud",
+  "description": "Chrome extension that moves YouTube Music playlists to SoundCloud",
   "scripts": {
     "test": "node --test test-js/*.test.mjs"
   }

@@ -1,6 +1,6 @@
-// Chạy request bên trong tab music.youtube.com / soundcloud.com thật (world MAIN),
-// để dùng đúng phiên đăng nhập của trình duyệt và qua được lớp chống bot (DataDome).
-// Các hàm *InPage bị chép nguyên văn vào trang: không được dùng biến bên ngoài.
+// Run requests inside real music.youtube.com / soundcloud.com tabs (MAIN world),
+// so they use the browser's own login and get past the bot protection (DataDome).
+// The *InPage functions are copied into the page as source: they must not use outside variables.
 
 const SITES = {
   yt: { match: "https://music.youtube.com/*", open: "https://music.youtube.com/library/playlists" },
@@ -15,7 +15,7 @@ async function waitLoaded(tabId, timeoutMs = 45000) {
     if (t.status === "complete") return t;
     await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error("tab tải quá lâu");
+  throw new Error("tab took too long to load");
 }
 
 export async function ensureTab(site) {
@@ -25,7 +25,7 @@ export async function ensureTab(site) {
       const t = await chrome.tabs.get(tabIds[site]);
       if (t.url?.startsWith(def.match.slice(0, -1)) && !t.discarded) return t.id;
     } catch {
-      /* tab đã đóng */
+      /* tab was closed */
     }
   }
   const found = await chrome.tabs.query({ url: def.match });
@@ -44,12 +44,12 @@ export async function runIn(site, func, args = []) {
     try {
       const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func, args });
       if (res?.result?.retry && attempt < 2) {
-        await new Promise((r) => setTimeout(r, 2000)); // trang chưa sẵn sàng
+        await new Promise((r) => setTimeout(r, 2000)); // page not ready yet
         continue;
       }
       return res?.result;
     } catch (e) {
-      delete tabIds[site]; // tab vừa bị đóng/chuyển trang: mở lại rồi thử tiếp
+      delete tabIds[site]; // tab closed or navigated away: reopen and retry
       if (attempt === 2) throw e;
     }
   }
@@ -63,7 +63,7 @@ export async function getCookie(url, name) {
 // ---------------------------------------------------------------- YouTube Music
 export async function ytInnertubeInPage(endpoint, body, query, sapisid) {
   const yc = window.ytcfg;
-  if (!yc || !yc.get || !yc.get("INNERTUBE_CONTEXT")) return { retry: true, error: "ytcfg chưa sẵn sàng" };
+  if (!yc || !yc.get || !yc.get("INNERTUBE_CONTEXT")) return { retry: true, error: "ytcfg not ready" };
   const headers = {
     "Content-Type": "application/json",
     "X-Goog-AuthUser": String(yc.get("SESSION_INDEX") ?? 0),
@@ -125,7 +125,7 @@ export async function scFetchInPage(req, token) {
   } catch (e) {
     if (mode !== "include") return { status: 0, error: String(e) };
     try {
-      r = await go("omit"); // server không cho gửi cookie qua CORS: thử không cookie
+      r = await go("omit"); // server refuses credentialed CORS: retry without cookies
       window.__yt2scCredentials = "omit";
     } catch (e2) {
       return { status: 0, error: String(e2) };
@@ -136,13 +136,13 @@ export async function scFetchInPage(req, token) {
   try {
     json = text ? JSON.parse(text) : null;
   } catch {
-    /* không phải JSON */
+    /* not JSON */
   }
   return { status: r.status, json, error: r.ok ? null : text.slice(0, 500), retryAfter: r.headers.get("retry-after") };
 }
 
 export function scPageInfoInPage() {
-  // client_id mà chính trang đang dùng (thấy trong các request đã gửi)
+  // the client_id the page itself uses (seen in requests it already sent)
   for (const e of performance.getEntriesByType("resource")) {
     const m = e.name.match(/[?&]client_id=([A-Za-z0-9]{32})/);
     if (m) return { clientId: m[1], appVersion: window.__sc_version || null };

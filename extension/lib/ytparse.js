@@ -1,6 +1,6 @@
-// Đọc JSON nội bộ (youtubei/v1/browse) của YouTube Music.
-// Không bám theo một đường dẫn cố định: duyệt cả cây tìm đúng loại "renderer",
-// vì YouTube hay đổi bố cục nhưng ít đổi tên renderer.
+// Parse YouTube Music's internal JSON (youtubei/v1/browse).
+// Does not follow a fixed path: walks the whole tree looking for renderer types,
+// because YouTube often moves layouts around but rarely renames renderers.
 
 export function* walk(node, key = null) {
   const stack = [[node, key]];
@@ -29,7 +29,7 @@ export function parseDuration(s) {
     .reduce((acc, p) => acc * 60 + Number(p), 0);
 }
 
-// Token phân trang: kiểu mới (continuationCommand) hoặc kiểu cũ (nextContinuationData).
+// Paging token: new style (continuationCommand) or old style (nextContinuationData).
 export function findContinuation(node) {
   for (const [n] of walk(node)) {
     if (Array.isArray(n)) continue;
@@ -46,12 +46,12 @@ function firstValue(node, key) {
   return undefined;
 }
 
-// --- thư viện: browseId FEmusic_liked_playlists ---
+// --- library: browseId FEmusic_liked_playlists ---
 export function parseLibrary(resp) {
   const playlists = [];
   for (const item of findAll(resp, "musicTwoRowItemRenderer")) {
     const browseId = item.navigationEndpoint?.browseEndpoint?.browseId || "";
-    if (!browseId.startsWith("VL")) continue; // bỏ ô "Playlist mới", album, nghệ sĩ
+    if (!browseId.startsWith("VL")) continue; // skip "New playlist", albums, artists
     const sub = runsText(item.subtitle);
     const m = sub.replace(/[.,  ]/g, "").match(/(\d+)\s*(songs?|bài|tracks?|videos?)/i);
     playlists.push({ id: browseId.slice(2), title: runsText(item.title), count: m ? Number(m[1]) : null });
@@ -59,7 +59,7 @@ export function parseLibrary(resp) {
   return { playlists, continuation: findContinuation(resp) };
 }
 
-// --- một dòng bài hát ---
+// --- one track row ---
 export function parseTrack(r) {
   const cols = (r.flexColumns || []).map((c) => c.musicResponsiveListItemFlexColumnRenderer?.text || {});
   const title = runsText(cols[0]);
@@ -76,7 +76,7 @@ export function parseTrack(r) {
     })
     .map((x) => x.text.trim());
   if (!artists.length) {
-    // không có link nghệ sĩ: lấy chữ trước dấu "•", tách theo dấu phẩy / &
+    // no artist links: take the text before "•" and split on comma / &
     artists = seg
       .map((x) => x.text)
       .join("")
@@ -117,15 +117,15 @@ function headerInfo(resp) {
   return { title: null, count: null };
 }
 
-// --- trang đầu của playlist: browseId VL<id> ---
+// --- first page of a playlist: browseId VL<id> ---
 export function parsePlaylistPage(resp) {
-  // Chỉ lấy bài trong kệ chính của playlist, không lấy "Gợi ý" bên dưới.
+  // Only tracks in the playlist's main shelf, not the "Suggestions" below it.
   const shelf = findAll(resp, "musicPlaylistShelfRenderer")[0] || findAll(resp, "musicShelfRenderer")[0] || resp;
   const tracks = findAll(shelf, "musicResponsiveListItemRenderer").map(parseTrack).filter(Boolean);
   return { ...headerInfo(resp), tracks, continuation: findContinuation(shelf) };
 }
 
-// --- các trang tiếp theo ---
+// --- following pages ---
 export function parseContinuationPage(resp) {
   const container =
     resp.onResponseReceivedActions || resp.continuationContents || resp.onResponseReceivedEndpoints || resp;
@@ -137,14 +137,14 @@ export function trackKey(t) {
   return t.videoId || `noid:${t.artists.join(" & ").toLowerCase()}|${t.title.toLowerCase()}`;
 }
 
-// Nhận link playlist hoặc ID: music.youtube.com/playlist?list=..., youtube.com/watch?..&list=..
+// Accept a playlist link or ID: music.youtube.com/playlist?list=..., youtube.com/watch?..&list=..
 export function parsePlaylistRef(ref) {
   ref = (ref || "").trim();
   let id = ref;
   const m = ref.match(/[?&]list=([^&#]+)/);
   if (m) id = decodeURIComponent(m[1]);
   if (id.startsWith("VL")) id = id.slice(2);
-  if (!/^[A-Za-z0-9_-]{2,}$/.test(id)) throw new Error(`không đọc được ID playlist từ "${ref}"`);
-  if (id.startsWith("RD")) throw new Error("Đây là Mix/Radio tự sinh (list=RD…), không phải playlist của bạn");
+  if (!/^[A-Za-z0-9_-]{2,}$/.test(id)) throw new Error(`Cannot read a playlist ID from "${ref}"`);
+  if (id.startsWith("RD")) throw new Error("This is an auto-generated Mix/Radio (list=RD…), not one of your playlists");
   return id;
 }

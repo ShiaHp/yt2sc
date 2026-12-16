@@ -8,12 +8,12 @@ const ytTrack = ([title, artist, duration], i) => ({ videoId: `v-${title}`, titl
 
 class FakeYT {
   async libraryPlaylists() {
-    return [{ id: "LM", title: "Liked Music", count: 900 }, { id: "PL1", title: "Nhỏ", count: 3 }, { id: "PL2", title: "To", count: 520 }];
+    return [{ id: "LM", title: "Liked Music", count: 900 }, { id: "PL1", title: "Small", count: 3 }, { id: "PL2", title: "Big", count: 520 }];
   }
   async playlist(id, onProgress = () => {}) {
     const rows = id === "PL1" || id === "PLlink" ? SMALL : BIG;
     onProgress(rows.length, rows.length);
-    return { id, title: id === "PLlink" ? "Từ link" : null, count: rows.length, tracks: rows.map(ytTrack) };
+    return { id, title: id === "PLlink" ? "From link" : null, count: rows.length, tracks: rows.map(ytTrack) };
   }
 }
 
@@ -44,17 +44,17 @@ function makeCtx() {
   };
 }
 
-test("toàn bộ luồng: thư viện -> tìm -> duyệt -> đẩy lên -> chạy lại", async () => {
+test("full flow: library -> match -> review -> push -> run again", async () => {
   const ctx = makeCtx();
   await loadLibrary(ctx);
-  assert.equal(ctx.state.playlists.get("LM").selected, false); // Liked Music mặc định không chọn
+  assert.equal(ctx.state.playlists.get("LM").selected, false); // Liked Music unselected by default
   await loadTracks(ctx, new Runner());
   assert.deepEqual([...ctx.state.playlists.values()].map(target), ["skip", "playlist", "likes"]);
 
   await matchAll(ctx, new Runner());
   const count = (s) => [...ctx.state.matches.values()].filter((m) => m.status === s).length;
   assert.deepEqual([count("ok"), count("review"), count("notfound")], [522, 1, 0]);
-  assert.equal(todoTracks(ctx.state).length, 0); // chạy lại không tìm gì nữa
+  assert.equal(todoTracks(ctx.state).length, 0); // running again finds nothing left to do
 
   const reviewKey = [...ctx.state.matches.values()].find((m) => m.status === "review").key;
   await decide(ctx, reviewKey, "accept");
@@ -62,33 +62,33 @@ test("toàn bộ luồng: thư viện -> tìm -> duyệt -> đẩy lên -> chạ
 
   await pushAll(ctx, new Runner(), { sharing: "private" });
   const [pl] = ctx.sc.playlists.values();
-  assert.deepEqual(pl.tracks, [1, 2, 777]); // đúng thứ tự, không có bản cover 999
+  assert.deepEqual(pl.tracks, [1, 2, 777]); // in order, without cover 999
   assert.equal(pl.sharing, "private");
   assert.equal(ctx.sc.liked.length, 520);
-  assert.equal(ctx.sc.liked[0], 522); // like ngược: bài cuối trước
+  assert.equal(ctx.sc.liked[0], 522); // liked in reverse: last track first
 
-  await pushAll(ctx, new Runner()); // chạy lại: không tạo playlist mới, không like lại
+  await pushAll(ctx, new Runner()); // again: no new playlist, no re-likes
   assert.equal(ctx.sc.playlists.size, 1);
   assert.equal(ctx.sc.liked.length, 520);
   assert.ok(pushPlan(ctx.state).every((x) => x.done === x.ids.length));
 });
 
-test("playlist > 100 bài: tạo rồi thêm dần từng 100", async () => {
+test("playlist > 100 tracks: create, then add 100 at a time", async () => {
   const ctx = makeCtx();
   await loadLibrary(ctx);
   await loadTracks(ctx, new Runner());
-  ctx.state.playlists.get("PL2").targetOverride = "playlist"; // 520 bài -> chỉ nhận 500
+  ctx.state.playlists.get("PL2").targetOverride = "playlist"; // 520 tracks -> only 500 kept
   await matchAll(ctx, new Runner());
   await pushAll(ctx, new Runner());
-  const big = [...ctx.sc.playlists.values()].find((p) => p.title === "To");
+  const big = [...ctx.sc.playlists.values()].find((p) => p.title === "Big");
   assert.equal(big.tracks.length, 500);
   assert.equal(ctx.sc.liked.length, 0);
 });
 
-test("thêm playlist bằng link, chọn ứng viên khác, dán link", async () => {
+test("add playlist by link, choose another candidate, paste a link", async () => {
   const ctx = makeCtx();
   const p = await addPlaylistByRef(ctx, "https://music.youtube.com/playlist?list=PLlink&si=abc");
-  assert.equal(p.title, "Từ link");
+  assert.equal(p.title, "From link");
   assert.equal(p.trackCount, 3);
   await assert.rejects(addPlaylistByRef(ctx, "https://music.youtube.com/playlist?list=RDabc"), /Mix/);
   await matchAll(ctx, new Runner());
@@ -102,7 +102,7 @@ test("thêm playlist bằng link, chọn ứng viên khác, dán link", async ()
   assert.equal(todoTracks(ctx.state).length, 1);
 });
 
-test("tạm dừng / tiếp tục / dừng", async () => {
+test("pause / resume / stop", async () => {
   const ctx = makeCtx();
   await loadLibrary(ctx);
   await loadTracks(ctx, new Runner());
@@ -116,10 +116,10 @@ test("tạm dừng / tiếp tục / dừng", async () => {
   };
   const job = matchAll(ctx, runner);
   await new Promise((r) => setTimeout(r, 30));
-  assert.equal(ctx.state.matches.size, 5); // đang dừng ở bài thứ 5
+  assert.equal(ctx.state.matches.size, 5); // paused after track 5
   runner.resume();
   await assert.rejects(job, Stopped);
-  assert.equal(ctx.state.matches.size, 10); // dừng hẳn sau bài thứ 10
-  await matchAll(ctx, new Runner()); // chạy lại: làm tiếp phần còn lại
+  assert.equal(ctx.state.matches.size, 10); // stopped after track 10
+  await matchAll(ctx, new Runner()); // run again: continues with the rest
   assert.equal(ctx.state.matches.size, 523);
 });

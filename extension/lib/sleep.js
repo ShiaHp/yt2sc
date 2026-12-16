@@ -1,5 +1,5 @@
-// Hẹn giờ chạy trong Web Worker: không bị Chrome làm chậm khi tab extension nằm dưới nền
-// (timer ở trang ẩn có thể bị dồn lại còn 1 lần/phút sau 5 phút).
+// Timers run in a Web Worker so Chrome does not slow them down when the extension tab is in the
+// background (timers on hidden pages can be throttled to once a minute after 5 minutes).
 const worker = new Worker(new URL("./sleep-worker.js", import.meta.url));
 const waiting = new Map();
 let seq = 0;

@@ -1,4 +1,4 @@
-// So khớp chuỗi kiểu rapidfuzz: ratio, partial_ratio, token_sort_ratio, token_set_ratio (0–100).
+// rapidfuzz-style string similarity: ratio, partial_ratio, token_sort_ratio, token_set_ratio (0–100).
 
 function lcs(a, b) {
   if (!a.length || !b.length) return 0;

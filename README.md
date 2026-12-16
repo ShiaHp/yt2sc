@@ -1,78 +1,86 @@
-# yt2sc: YouTube Music → SoundCloud (extension Chrome)
+# yt2sc: YouTube Music → SoundCloud (Chrome extension)
 
-Chuyển playlist YouTube Music sang SoundCloud, không giới hạn số bài, có giao diện và thanh tiến độ.
+Move YouTube Music playlists to SoundCloud with no track limit, through a step-by-step UI with progress bars.
 
-- **Không cần copy token/cookie**: extension dùng luôn phiên đăng nhập YouTube Music và SoundCloud trong Chrome của bạn.
-- Đọc được cả playlist **Riêng tư** và **Liked Music**.
-- Playlist ≤ 500 bài → tạo playlist (mặc định riêng tư) cùng tên trên SoundCloud, giữ thứ tự.
-- Playlist > 500 bài (SoundCloud chỉ cho 500 bài/playlist) → **Like** từng bài. Đổi được cho từng playlist.
-- Tiến độ lưu trong trình duyệt: tạm dừng, đóng tab, mở lại vẫn chạy tiếp; chạy lại không tạo trùng, không like lại.
+- **No tokens or cookies to copy**: the extension uses the YouTube Music and SoundCloud logins already in your Chrome.
+- Reads **private** playlists and **Liked Music** too.
+- Playlists with up to 500 tracks → a playlist with the same name on SoundCloud (private by default), in the same order.
+- Playlists with more than 500 tracks (SoundCloud allows 500 per playlist) → each track is **liked**. You can change
+  this per playlist.
+- Progress is saved in the browser: pause, close the tab, reopen and continue. Running again never creates duplicate
+  playlists or re-likes tracks.
 
-## Giao diện
+## Screenshots
 
-Ảnh chụp với **dữ liệu demo** (không phải tài khoản thật):
+Taken with **demo data** (not a real account):
 
-| 1. Chọn playlist | 2. Tìm bài |
+| 1. Pick playlists | 2. Match |
 |---|---|
-| ![Chọn playlist](docs/1-playlist.png) | ![Tìm bài](docs/2-tim-bai.png) |
-| **3. Duyệt bài nghi ngờ** | **4. Đẩy lên SoundCloud** |
-| ![Duyệt](docs/3-duyet.png) | ![Đẩy lên](docs/4-day-len.png) |
+| ![Pick playlists](docs/1-playlists.png) | ![Match](docs/2-match.png) |
+| **3. Review uncertain matches** | **4. Push to SoundCloud** |
+| ![Review](docs/3-review.png) | ![Push](docs/4-push.png) |
 
-## Quy tắc khớp bài
+## Matching rules
 
-| Trên YT Music | Nhận trên SoundCloud | Bỏ |
+| On YouTube Music | Accepted on SoundCloud | Rejected |
 |---|---|---|
-| Bài gốc | Bản chính thức, hoặc reupload đúng tên bài + ca sĩ + thời lượng (±6s) | cover, remix/edit/mix, nightcore, sped up, slowed, karaoke, beat, nonstop… |
-| Cover | Chỉ bản của **đúng người cover đó** | Bản gốc, cover của người khác |
-| Không có bản phù hợp | | Bỏ qua (❌) |
+| Original song | The official upload, or a reupload with the same title + artist + duration (±6 s) | covers, remix/edit/mix, nightcore, sped up, slowed, karaoke, instrumentals, nonstop mixes… |
+| Cover | Only the cover by **the same performer** | The original, covers by other people |
+| No good version | | Skipped (❌) |
 
-Bài gần đúng (bản live/acoustic, MV dài hơn 15–45s, người đăng lạ) để ⚠️ **Cần duyệt**: bạn nghe thử và chọn trong UI.
+Near misses (live/acoustic versions, music-video rips 15–45 s longer, unknown uploaders) go to ⚠️ **To review**:
+listen and pick in the UI.
 
-## Cài đặt (Chrome, Edge, Brave; Mac / Linux / Windows)
+Titles in Vietnamese are handled too (diacritics are folded for comparison, and Vietnamese version words such as
+"beat gốc" or "tone nam/nữ" are recognised).
 
-1. Tải code: `git clone https://github.com/ShiaHp/yt2sc.git` (hoặc tải zip rồi giải nén).
-2. Mở `chrome://extensions`, bật **Developer mode** (góc phải trên).
-3. Bấm **Load unpacked** → chọn thư mục `yt2sc/extension`.
-4. Ghim icon yt2sc lên thanh công cụ, bấm vào để mở trang yt2sc.
+## Install (Chrome, Edge, Brave; macOS / Linux / Windows)
 
-Đăng nhập sẵn https://music.youtube.com và https://soundcloud.com trong Chrome đó. Extension sẽ tự mở hai trang này thành
-tab ghim (nếu chưa mở) và chạy request trong đó. **Đừng đóng hai tab ghim này** khi đang chạy.
+1. Get the code: `git clone https://github.com/ShiaHp/yt2sc.git` (or download the zip and unpack it).
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the `yt2sc/extension` folder.
+4. Pin the yt2sc icon to the toolbar and click it to open the yt2sc page.
 
-## Dùng
+Be signed in to https://music.youtube.com and https://soundcloud.com in that Chrome. The extension opens both sites
+as pinned tabs (if they are not open yet) and runs its requests there. **Keep those two pinned tabs open** while a
+task runs.
 
-1. **Playlist**: bấm *Tải danh sách playlist từ thư viện* (hoặc dán link playlist bất kỳ), chọn playlist, chỉnh cột *Đích*,
-   rồi bấm *Tải bài của các playlist đã chọn*.
-2. **Tìm bài**: bấm *Bắt đầu tìm*. Khoảng 1–2 giây/bài (5.000 bài ≈ 1,5–3 giờ). Có tạm dừng / dừng; bấm lại để làm tiếp.
-3. **Duyệt**: xem các bài ⚠️ / ❌: bấm ▶ nghe thử, *Chọn* ứng viên khác, *Bỏ bài này*, hoặc dán link SoundCloud bạn tự tìm.
-   Chỉ bài ✅ và 👍 được đẩy lên.
-4. **Đẩy lên SoundCloud**: bấm *Kiểm tra trước* (tạo rồi xoá 1 playlist riêng tư để chắc mọi thứ chạy), rồi *Bắt đầu*.
-   Like mặc định cách nhau 2 giây (5.000 bài ≈ 3 giờ).
+## Use
 
-Nếu SoundCloud đòi xác minh (captcha) hoặc hết phiên đăng nhập, việc đang chạy **tạm dừng** và hiện thông báo vàng:
-bấm *Mở tab SoundCloud*, làm captcha / đăng nhập lại, rồi bấm *Tiếp tục*.
+1. **Playlists**: click *Load playlists from your library* (or paste any playlist link), tick the playlists you want,
+   adjust the *Target* column, then click *Load tracks of selected playlists*.
+2. **Match**: click *Start matching*. About 1–2 seconds per track (5,000 tracks ≈ 1.5–3 hours). Pause or stop at any
+   time; click again to continue.
+3. **Review**: go through ⚠️ / ❌ tracks: ▶ to listen, *Choose* another candidate, *Skip this track*, or paste a
+   SoundCloud link you found yourself. Only ✅ and 👍 tracks are pushed.
+4. **Push to SoundCloud**: click *Test first* (creates and deletes a private test playlist), then *Start pushing*.
+   Likes are 2 seconds apart by default (5,000 tracks ≈ 3 hours).
 
-Nên để trang yt2sc ở một cửa sổ riêng trong lúc chạy lâu. Nút **Sao lưu** ở cuối trang xuất toàn bộ dữ liệu ra file
-`.json` (chuyển sang máy khác thì *Khôi phục*).
+If SoundCloud asks for a verification (captcha) or your session expires, the running task **pauses** and a yellow
+notice appears: click *Open SoundCloud tab*, solve the captcha or sign in again, then click *Continue*.
 
-## Cấu trúc
+For long runs, keep the yt2sc page in its own window. **Back up data** at the bottom of the page exports everything to
+a `.json` file (use *Restore…* on another machine).
+
+## Layout
 
 ```
 extension/
-  manifest.json, background.js   bấm icon → mở app.html
-  app.html, app.css, app.js       giao diện 4 bước
-  lib/match.js, lib/fuzz.js       quy tắc khớp bài (port từ bản Python), so khớp chuỗi kiểu rapidfuzz
-  lib/ytparse.js                  đọc JSON nội bộ của YouTube Music (youtubei/v1/browse)
-  lib/yt.js, lib/sc.js            client YT Music / SoundCloud
-  lib/pages.js                    chạy request trong tab music.youtube.com / soundcloud.com thật
-  lib/jobs.js                     các bước: tải, tìm, duyệt, đẩy lên (tạm dừng / chạy tiếp)
-  lib/db.js                       lưu trạng thái (IndexedDB)
-test-js/                          test (Node 18+, không cần cài gì): npm test
+  manifest.json, background.js   icon click → opens app.html
+  app.html, app.css, app.js       the 4-step UI
+  lib/match.js, lib/fuzz.js       matching rules, rapidfuzz-style string similarity
+  lib/ytparse.js                  parses YouTube Music's internal JSON (youtubei/v1/browse)
+  lib/yt.js, lib/sc.js            YouTube Music / SoundCloud clients
+  lib/pages.js                    runs requests inside real music.youtube.com / soundcloud.com tabs
+  lib/jobs.js                     the steps: load, match, review, push (pause / resume)
+  lib/db.js                       state storage (IndexedDB)
+test-js/                          tests (Node 18+, nothing to install): npm test
 ```
 
-Bản CLI Python cũ nằm trong lịch sử git (commit `a117d2b`).
+The earlier Python CLI is in the git history (commit `a117d2b`).
 
-## Lưu ý
+## Notes
 
-- Extension dùng API nội bộ của web YouTube Music và SoundCloud (không có API công khai cho việc này). Nếu hai trang đổi
-  cấu trúc, có thể phải cập nhật `lib/ytparse.js` / `lib/sc.js`.
-- Chỉ đọc YouTube Music; mọi thay đổi chỉ xảy ra trên SoundCloud, sau khi bạn bấm *Bắt đầu* và xác nhận.
+- The extension uses the internal web APIs of YouTube Music and SoundCloud (there is no public API for this). If
+  either site changes its structure, `lib/ytparse.js` or `lib/sc.js` may need an update.
+- YouTube Music is only read. Changes happen only on SoundCloud, after you click *Start* and confirm.

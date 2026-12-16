@@ -1,13 +1,13 @@
-// So khớp một bài YouTube Music với kết quả tìm kiếm SoundCloud.
+// Match one YouTube Music track against SoundCloud search results.
 //
-// Quy tắc (đã chốt):
-// - Bản gốc hoặc reupload đều được, miễn tên bài, ca sĩ và thời lượng khớp.
-// - Bài gốc mà SoundCloud chỉ có bản cover/remix/nightcore/... thì bỏ.
-// - Bài trên YT là cover: chỉ nhận đúng người cover đó; người khác cover thì bỏ.
-// - Không có bản nào đạt thì "notfound" (không thêm gì).
+// Rules (agreed with the user):
+// - The original or a reupload is fine, as long as title, artist and duration match.
+// - For an original, cover/remix/nightcore/... versions on SoundCloud are rejected.
+// - For a cover on YT: only accept the same performer's cover; other covers are rejected.
+// - Nothing good enough -> "notfound" (nothing is added).
 import { partialRatio, ratio, tokenSetRatio, tokenSortRatio } from "./fuzz.js";
 
-// Thẻ "phiên bản": khác nhau giữa nguồn và ứng viên nghĩa là khác bài.
+// Version tags: a difference between source and candidate means a different recording.
 export const TAGS = {
   cover: /\bcover(ed|s)?\b/,
   remix: new RegExp(
@@ -29,7 +29,7 @@ export const TAGS = {
   piano: /\bpiano\b/,
 };
 const HARD = ["remix", "nightcore", "speed", "slowed", "karaoke", "instrumental", "8d", "mashup"];
-const SOFT = ["live", "acoustic", "lofi", "piano"]; // lệch -> tối đa là "review"
+const SOFT = ["live", "acoustic", "lofi", "piano"]; // mismatch -> "review" at best
 
 const BRACKET = /[([{【「]([^)\]}】」]*)[)\]}】」]/gu;
 const FEAT = /\s(feat\.?|ft\.?|featuring|with)\s[^([\-–—|]*/giu;
@@ -66,8 +66,8 @@ export function tags(title) {
 const setEq = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 const only = (set, keys) => new Set([...set].filter((k) => keys.includes(k)));
 
-// Tên bài "trần": bỏ phần trong ngoặc, feat., tên ca sĩ đứng trước dấu gạch, chữ official video.
-// Giữ nguyên dấu để dùng làm từ khoá tìm kiếm.
+// Bare title: drop bracketed parts, feat., the artist name before a dash, "official video".
+// Keeps diacritics so it can be used as a search query.
 export function cleanTitle(title, artists) {
   let s = (title || "").replace(BRACKET, " ").replace(NOISE_PHRASE, " ").replace(FEAT, " ");
   const parts = s
@@ -81,7 +81,7 @@ export function cleanTitle(title, artists) {
   };
   let kept = parts.filter((p) => !isArtist(p));
   if (kept.length > 1) {
-    // "Tên bài - Nguyễn Văn A Cover" -> bỏ phần chứa thẻ phiên bản
+    // "Song Title - Jane Doe Cover" -> drop the part that carries a version tag
     const untagged = kept.filter((p) => tags(p).size === 0);
     kept = untagged.length ? untagged : kept;
   }
@@ -98,7 +98,7 @@ const COVERER_PATTERNS = [
 ];
 const INSTRUMENT = /\b(acoustic|piano|guitar|violin|live|official|full|band|vocal|nam|nu)\b/g;
 
-// Tên người cover trong tiêu đề: "Hay Trao Cho Anh (Cover by Huong Ly)" -> "huong ly".
+// Cover performer named in a title: "Hay Trao Cho Anh (Cover by Huong Ly)" -> "huong ly".
 export function extractCoverer(title) {
   const f = fold(title);
   for (const rx of COVERER_PATTERNS) {
@@ -113,7 +113,7 @@ export function extractCoverer(title) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Mức độ "người này" xuất hiện ở ứng viên: username, artist (publisher) hoặc trong tiêu đề.
+// How strongly this person shows up in a candidate: username, publisher artist or title.
 export function nameMatch(name, cand) {
   const n = normArtist(name);
   if (!n) return 0;
@@ -124,7 +124,7 @@ export function nameMatch(name, cand) {
     if (!u) continue;
     const u2 = u.replace(/ /g, "");
     best = Math.max(best, ratio(n2, u2));
-    // tên ca sĩ nằm trong username dài hơn ("edsheeranofficial"), không nhận chiều ngược lại
+    // artist name inside a longer username ("edsheeranofficial"); not the other way round
     if (n2.length >= 4 && u2.length >= n2.length) best = Math.max(best, partialRatio(n2, u2));
   }
   const t = norm(cand.title);
@@ -147,10 +147,10 @@ export function evaluate(src, cand) {
   const sTags = tags(src.title);
   const cTags = tags(cand.title);
   for (const t of HARD) {
-    if (sTags.has(t) !== cTags.has(t)) return { status: "reject", score: 0, reason: `khác phiên bản (${t})` };
+    if (sTags.has(t) !== cTags.has(t)) return { status: "reject", score: 0, reason: `different version (${t})` };
   }
   const srcCover = sTags.has("cover");
-  if (cTags.has("cover") && !srcCover) return { status: "reject", score: 0, reason: "ứng viên là bản cover" };
+  if (cTags.has("cover") && !srcCover) return { status: "reject", score: 0, reason: "candidate is a cover" };
 
   const srcCore = cleanTitle(src.title, src.artists);
   const candCore = cleanTitle(cand.title, [cand.user, cand.pubArtist, ...src.artists]);
@@ -161,11 +161,11 @@ export function evaluate(src, cand) {
     const coverer = extractCoverer(src.title);
     const names = coverer ? [coverer] : src.artists;
     a = Math.max(0, ...names.filter(Boolean).map((n) => nameMatch(n, cand)));
-    if (a < 85) return { status: "reject", score: 0, reason: "khác người cover" };
-    // Ứng viên ghi rõ người cover ("... Cover by Mina Makar") thì người đó phải trùng.
+    if (a < 85) return { status: "reject", score: 0, reason: "different cover performer" };
+    // A candidate that names its cover performer ("... Cover by Mina Makar") must name the same one.
     const candCoverer = extractCoverer(cand.title);
     if (candCoverer && !names.some((n) => n && tokenSortRatio(normArtist(n), candCoverer) >= 85)) {
-      return { status: "reject", score: 0, reason: `khác người cover (${candCoverer})` };
+      return { status: "reject", score: 0, reason: `different cover performer (${candCoverer})` };
     }
   } else {
     a = Math.max(0, ...src.artists.filter(Boolean).map((n) => nameMatch(n, cand)));
@@ -175,7 +175,7 @@ export function evaluate(src, cand) {
   let dscore = 50;
   if (src.duration && cand.duration) {
     d = Math.abs(src.duration - cand.duration);
-    if (d > 45) return { status: "reject", score: 0, reason: `lệch ${d}s` };
+    if (d > 45) return { status: "reject", score: 0, reason: `${d}s longer/shorter` };
     dscore = d <= 2 ? 100 : Math.max(0, 100 - (d - 2) * 8);
   }
 
@@ -184,20 +184,20 @@ export function evaluate(src, cand) {
 
   if (t >= 90 && a >= 80 && d !== null && d <= 6 && !softMismatch) return { status: "ok", score, reason: "" };
   if (d !== null && d > 15) {
-    // Lệch 15–45s: thường là bản rip từ MV có intro/outro. Chỉ review khi tên + ca sĩ rất khớp.
-    if (t >= 90 && a >= 80 && !softMismatch) return { status: "review", score, reason: `lệch ${d}s (có thể là bản MV)` };
-    return { status: "reject", score: 0, reason: `lệch ${d}s` };
+    // 15–45s off: usually a music-video rip with intro/outro. Review only if title and artist match well.
+    if (t >= 90 && a >= 80 && !softMismatch) return { status: "review", score, reason: `${d}s off (maybe a music-video rip)` };
+    return { status: "reject", score: 0, reason: `${d}s off` };
   }
   if ((t >= 75 && a >= 60) || (t >= 95 && d !== null && d <= 2)) {
     const why = [];
-    if (softMismatch) why.push("khác bản live/acoustic/lofi/piano");
-    if (d === null) why.push("không có thời lượng");
-    else if (d > 6) why.push(`lệch ${d}s`);
-    if (t < 90) why.push(`tên giống ${r0(t)}%`);
-    if (a < 80) why.push(`ca sĩ giống ${r0(a)}%`);
+    if (softMismatch) why.push("live/acoustic/lofi/piano version differs");
+    if (d === null) why.push("no duration");
+    else if (d > 6) why.push(`${d}s off`);
+    if (t < 90) why.push(`title ${r0(t)}%`);
+    if (a < 80) why.push(`artist ${r0(a)}%`);
     return { status: "review", score, reason: why.join(", ") };
   }
-  return { status: "reject", score, reason: `tên ${r0(t)}%, ca sĩ ${r0(a)}%` };
+  return { status: "reject", score, reason: `title ${r0(t)}%, artist ${r0(a)}%` };
 }
 
 export function queries(src) {
@@ -218,7 +218,7 @@ export function queries(src) {
   return out;
 }
 
-// Chấm điểm cả danh sách -> { status, best, score, reason, top } (top = 5 ứng viên tốt nhất).
+// Score all candidates -> { status, best, score, reason, top } (top = best 5).
 export function pick(src, candidates) {
   const scored = [];
   const seen = new Set();
@@ -229,12 +229,12 @@ export function pick(src, candidates) {
     if (e.status !== "reject") scored.push({ ...c, ...e });
   }
   scored.sort((x, y) => STATUS_RANK[x.status] - STATUS_RANK[y.status] || y.score - x.score);
-  if (!scored.length) return { status: "notfound", best: null, score: null, reason: "không có ứng viên đạt", top: [] };
+  if (!scored.length) return { status: "notfound", best: null, score: null, reason: "no acceptable candidate", top: [] };
   const best = scored[0];
   return { status: best.status, best, score: best.score, reason: best.reason, top: scored.slice(0, 5) };
 }
 
-// Tìm trên SoundCloud, dừng sớm khi đã có kết quả "ok".
+// Search SoundCloud, stopping early once there is an "ok" result.
 export async function matchTrack(search, src) {
   const pool = [];
   for (const q of queries(src)) {

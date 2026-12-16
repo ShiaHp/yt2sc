@@ -1,4 +1,4 @@
-// Client SoundCloud (api-v2, API nội bộ của web). Mọi request chạy trong tab soundcloud.com.
+// SoundCloud client (api-v2, the website's internal API). Every request runs in a soundcloud.com tab.
 import { getCookie, runIn, scFetchInPage, scPageInfoInPage } from "./pages.js";
 import { simplify } from "./sctrack.js";
 import { sleep } from "./sleep.js";
@@ -17,13 +17,13 @@ async function scrapeClientId() {
     const m = js.match(/client_id\s*[:=]\s*"([a-zA-Z0-9]{32})"/) || js.match(/client_id=([a-zA-Z0-9]{32})/);
     if (m) return m[1];
   }
-  throw new ScError("Không tìm thấy client_id của SoundCloud");
+  throw new ScError("Could not find SoundCloud's client_id");
 }
 
 export class SoundCloud {
   /**
-   * onBlocked({kind: 'captcha'|'login', url, message}) -> Promise: UI hiện thông báo,
-   * resolve khi người dùng bấm "Tiếp tục" (sau khi giải captcha / đăng nhập lại).
+   * onBlocked({kind: 'captcha'|'login', url, message}) -> Promise: the UI shows a notice and
+   * resolves when the user clicks "Continue" (after solving the captcha / signing in again).
    */
   constructor({ log = () => {}, onBlocked } = {}) {
     this.log = log;
@@ -54,7 +54,7 @@ export class SoundCloud {
     let refreshed = false;
     for (let attempt = 0; attempt < 15; attempt++) {
       if (!this.token) {
-        await this.onBlocked({ kind: "login", message: "Chưa đăng nhập soundcloud.com (hoặc phiên đã hết hạn). Đăng nhập trong tab SoundCloud rồi bấm Tiếp tục." });
+        await this.onBlocked({ kind: "login", message: "Not signed in to soundcloud.com (or the session expired). Sign in in the SoundCloud tab, then click Continue." });
         await this.init(true);
         continue;
       }
@@ -69,30 +69,30 @@ export class SoundCloud {
       if (status === 0 || status === 429 || status >= 500) {
         const ra = Number(res?.retryAfter);
         const wait = ra > 0 ? ra : backoff;
-        this.log(`SoundCloud trả ${status || "lỗi mạng"}, chờ ${wait}s rồi thử lại`);
+        this.log(`SoundCloud returned ${status || "a network error"}, retrying in ${wait}s`);
         await sleep(wait * 1000);
         backoff = Math.min(backoff * 2, 900);
         continue;
       }
       if (status === 403 && /captcha-delivery|datadome/i.test(text)) {
         const url = (res.json && res.json.url) || (text.match(/https:\/\/[^"]*captcha-delivery[^"]*/) || [])[0];
-        await this.onBlocked({ kind: "captcha", url, message: "SoundCloud yêu cầu xác minh (captcha). Mở tab SoundCloud, tải lại trang, làm captcha nếu có, rồi bấm Tiếp tục." });
+        await this.onBlocked({ kind: "captcha", url, message: "SoundCloud wants a verification (captcha). Open the SoundCloud tab, reload it, solve the captcha if shown, then click Continue." });
         continue;
       }
       if (status === 401) {
         if (!refreshed) {
           refreshed = true;
-          await this.init(true); // cookie mới hoặc client_id mới
+          await this.init(true); // new cookie or new client_id
           continue;
         }
-        await this.onBlocked({ kind: "login", message: "SoundCloud báo chưa đăng nhập (401). Đăng nhập lại trong tab SoundCloud rồi bấm Tiếp tục." });
+        await this.onBlocked({ kind: "login", message: "SoundCloud says you are signed out (401). Sign in again in the SoundCloud tab, then click Continue." });
         await this.init(true);
         refreshed = false;
         continue;
       }
       throw new ScError(`${method} ${path} → ${status}: ${text.slice(0, 200)}`);
     }
-    throw new ScError(`${method} ${path}: hết số lần thử lại`);
+    throw new ScError(`${method} ${path}: out of retries`);
   }
 
   me() {

@@ -1,4 +1,4 @@
-// Lưu trạng thái trong IndexedDB của extension: đóng tab / tắt máy rồi mở lại vẫn chạy tiếp.
+// State lives in the extension's IndexedDB: close the tab or restart, then pick up where you left off.
 const DB_NAME = "yt2sc";
 const STORES = { playlists: "id", tracks: "pid", matches: "key", likes: "scId", kv: "k" };
 
@@ -34,7 +34,7 @@ export const putMany = (store, values) => tx(store, "readwrite", (s) => values.f
 export const getAll = (store) => tx(store, "readonly", (s) => s.getAll());
 export const clear = (store) => tx(store, "readwrite", (s) => s.clear());
 
-/** Toàn bộ trạng thái nạp vào bộ nhớ (5k bài chỉ vài MB). */
+/** Load the whole state into memory (5k tracks is only a few MB). */
 export async function loadState() {
   const [playlists, tracks, matches, likes, kv] = await Promise.all(Object.keys(STORES).map(getAll));
   return {
@@ -59,7 +59,7 @@ export async function exportAll() {
 }
 
 export async function importAll(data) {
-  if (data?.app !== "yt2sc") throw new Error("File không phải bản sao lưu của yt2sc");
+  if (data?.app !== "yt2sc") throw new Error("This file is not a yt2sc backup");
   for (const s of Object.keys(STORES)) {
     await clear(s);
     await putMany(s, data[s] || []);

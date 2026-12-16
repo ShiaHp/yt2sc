@@ -1,4 +1,4 @@
-// Rút gọn object track của SoundCloud về những gì cần cho việc so khớp.
+// Reduce a SoundCloud track object to what matching needs.
 export function simplify(t) {
   const ms = t.full_duration || t.duration || 0;
   return {

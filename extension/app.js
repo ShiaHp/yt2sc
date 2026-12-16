@@ -13,13 +13,13 @@ const fmtEta = (sec) => {
   if (!isFinite(sec) || sec <= 0) return "";
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
-  return h ? `còn khoảng ${h} giờ ${m} phút` : `còn khoảng ${Math.max(1, m)} phút`;
+  return h ? `about ${h} h ${m} min left` : `about ${Math.max(1, m)} min left`;
 };
 const ICON = { ok: "✅", review: "⚠️", notfound: "❌", error: "💥", manual: "👍", skip: "🚫" };
 
-// ---------------------------------------------------------------- trạng thái
+// ---------------------------------------------------------------- state
 const state = await db.loadState();
-const quiet = (p) => p?.catch?.((e) => console.error("lưu thất bại", e));
+const quiet = (p) => p?.catch?.((e) => console.error("save failed", e));
 const persist = {
   savePlaylist: (p) => quiet(db.savePlaylist(p)),
   saveTracks: (pid, l) => quiet(db.saveTracks(pid, l)),
@@ -28,8 +28,8 @@ const persist = {
   deleteMatch: (k) => quiet(db.deleteMatch(k)),
 };
 
-let current = null; // job đang chạy: { name, runner }
-let blocked = null; // { resolve, reject } khi SoundCloud cần captcha / đăng nhập lại
+let current = null; // running job: { name, runner }
+let blocked = null; // { resolve, reject } while SoundCloud needs a captcha / new sign-in
 
 function onBlocked(info) {
   $("#banner-text").textContent = info.message;
@@ -48,7 +48,7 @@ const yt = new YtMusic();
 const sc = new SoundCloud({ log: (t) => log(current?.name || "match", t), onBlocked });
 const ctx = { state, persist, yt, sc, emit };
 
-// ---------------------------------------------------------------- tiện ích UI
+// ---------------------------------------------------------------- UI helpers
 function toast(text, ms = 4000) {
   const t = $("#toast");
   t.textContent = text;
@@ -98,13 +98,13 @@ function statusCounts(idx = trackIndex()) {
   return c;
 }
 
-// ---------------------------------------------------------------- điều khiển job
+// ---------------------------------------------------------------- job controls
 function renderControls() {
   for (const el of $$(".job-controls")) {
     const mine = current && current.name === el.dataset.job;
     el.innerHTML = mine
-      ? `<button data-ctl="${current.runner.paused ? "resume" : "pause"}">${current.runner.paused ? "▶ Tiếp tục" : "⏸ Tạm dừng"}</button>
-         <button data-ctl="stop" class="ghost">⏹ Dừng</button>`
+      ? `<button data-ctl="${current.runner.paused ? "resume" : "pause"}">${current.runner.paused ? "▶ Resume" : "⏸ Pause"}</button>
+         <button data-ctl="stop" class="ghost">⏹ Stop</button>`
       : "";
   }
   for (const b of $$("#btn-library, #btn-add-link, #btn-load, #btn-reload, #btn-match, #btn-push, #btn-selftest, #btn-wipe, #file-restore")) {
@@ -124,18 +124,18 @@ document.addEventListener("click", (e) => {
 });
 
 async function runJob(name, fn) {
-  if (current) return toast("Đang chạy một việc khác, chờ xong hoặc bấm Dừng.");
+  if (current) return toast("Another task is running. Wait for it or click Stop.");
   const runner = new jobs.Runner();
   current = { name, runner, started: Date.now() };
   renderControls();
   try {
     await fn(runner);
   } catch (e) {
-    if (e instanceof jobs.Stopped) log(name, "⏹ Đã dừng. Bấm lại để làm tiếp.");
+    if (e instanceof jobs.Stopped) log(name, "⏹ Stopped. Click the button again to continue.");
     else {
       console.error(e);
-      log(name, `Lỗi: ${e.message || e}`, true);
-      toast(`Lỗi: ${e.message || e}`, 8000);
+      log(name, `Error: ${e.message || e}`, true);
+      toast(`Error: ${e.message || e}`, 8000);
     }
   } finally {
     current = null;
@@ -144,16 +144,16 @@ async function runJob(name, fn) {
   }
 }
 
-// ---------------------------------------------------------------- sự kiện từ job
+// ---------------------------------------------------------------- job events
 let matchStats = { t0: 0, n0: 0 };
 function emit(ev, d) {
   if (ev === "load-progress") {
-    $("#load-status").textContent = `(${d.i + 1}/${d.total}) ${d.playlist.title}: ${d.n}${d.count ? `/${d.count}` : ""} bài…`;
+    $("#load-status").textContent = `(${d.i + 1}/${d.total}) ${d.playlist.title}: ${d.n}${d.count ? `/${d.count}` : ""} tracks…`;
   } else if (ev === "load-playlist-done") {
     renderPlaylists();
   } else if (ev === "match-start") {
     matchStats = { t0: Date.now(), total: d.total };
-    log("match", `Bắt đầu tìm ${d.total} bài`);
+    log("match", `Matching ${d.total} tracks`);
   } else if (ev === "match-item") {
     const { track: t, match: m } = d;
     const right = m.best ? `${m.best.user} – ${m.best.title} (${m.score})` : m.reason;
@@ -162,29 +162,29 @@ function emit(ev, d) {
     $("#match-eta").textContent = fmtEta(per * (d.total - d.i - 1));
     if (d.i % 5 === 0 || d.i + 1 === d.total) renderMatchStats();
   } else if (ev === "match-done") {
-    log("match", "Xong. Sang bước 3 để duyệt bài ⚠️ / ❌.");
+    log("match", "Done. Go to step 3 to review ⚠️ / ❌ tracks.");
     $("#match-eta").textContent = "";
   } else if (ev === "push-playlist") {
-    log("push", `▶ ${d.playlist.title}: ${d.total} bài → ${d.target === "likes" ? "Likes" : "playlist"}`);
+    log("push", `▶ ${d.playlist.title}: ${d.total} tracks → ${d.target === "likes" ? "Likes" : "playlist"}`);
   } else if (ev === "push-progress") {
     const row = $(`#push-body tr[data-id="${CSS.escape(d.playlist.id)}"]`);
     if (row) row.querySelector(".prog").innerHTML = progressCell(d.done, d.total);
     if (d.playlist.scPlaylistUrl && row) row.querySelector(".link").innerHTML = scLink(d.playlist);
   } else if (ev === "push-done") {
-    log("push", "Xong tất cả 🎉");
+    log("push", "All done 🎉");
   } else if (ev === "log") {
     log(current?.name || "push", d.text, false, d.url);
   }
   renderNav();
 }
 
-// ---------------------------------------------------------------- 0. kết nối
+// ---------------------------------------------------------------- 0. connection
 async function checkConnections() {
   const ytPill = $("#yt-pill");
   const scPill = $("#sc-pill");
   ytPill.className = scPill.className = "pill";
-  ytPill.textContent = "YT Music: đang kiểm tra…";
-  scPill.textContent = "SoundCloud: đang kiểm tra…";
+  ytPill.textContent = "YT Music: checking…";
+  scPill.textContent = "SoundCloud: checking…";
   const [y, s] = await Promise.allSettled([
     (async () => {
       await ensureTab("yt");
@@ -193,18 +193,18 @@ async function checkConnections() {
     (async () => {
       await ensureTab("sc");
       await sc.init(true);
-      if (!sc.token) throw new Error("chưa đăng nhập");
+      if (!sc.token) throw new Error("not signed in");
       return sc.me();
     })(),
   ]);
   if (y.status === "fulfilled" && y.value.loggedIn) {
-    ytPill.textContent = "YT Music: đã đăng nhập ✓";
+    ytPill.textContent = "YT Music: signed in ✓";
     ytPill.classList.add("ok");
   } else {
     const msg = y.reason?.message || "";
     ytPill.textContent = /error page|Cannot access|ERR_/i.test(msg)
-      ? "YT Music: không mở được music.youtube.com (mạng chặn?)"
-      : `YT Music: ${msg || "chưa đăng nhập"}`;
+      ? "YT Music: cannot open music.youtube.com (blocked network?)"
+      : `YT Music: ${msg || "not signed in"}`;
     ytPill.title = msg;
     ytPill.classList.add("bad");
   }
@@ -214,8 +214,8 @@ async function checkConnections() {
   } else {
     const msg = s.reason?.message || "";
     scPill.textContent = /error page|Cannot access|ERR_/i.test(msg)
-      ? "SoundCloud: không mở được soundcloud.com"
-      : `SoundCloud: ${msg || "lỗi"}`;
+      ? "SoundCloud: cannot open soundcloud.com"
+      : `SoundCloud: ${msg || "error"}`;
     scPill.title = msg;
     scPill.classList.add("bad");
   }
@@ -235,9 +235,9 @@ function renderPlaylists() {
         <td><input type="checkbox" class="pl-sel" ${p.selected ? "checked" : ""}></td>
         <td><a href="https://music.youtube.com/playlist?list=${esc(p.id)}" target="_blank">${esc(p.title)}</a></td>
         <td class="num">${p.trackCount ?? p.count ?? "?"}</td>
-        <td>${p.loaded ? `✓ ${p.trackCount} bài` : '<span class="muted">chưa</span>'}</td>
+        <td>${p.loaded ? `✓ ${p.trackCount} tracks` : '<span class="muted">not yet</span>'}</td>
         <td><select class="pl-target">
-          <option value="" ${!p.targetOverride ? "selected" : ""}>Tự động (${auto === "likes" ? "Likes" : "Playlist"})</option>
+          <option value="" ${!p.targetOverride ? "selected" : ""}>Auto (${auto === "likes" ? "Likes" : "Playlist"})</option>
           <option value="playlist" ${p.targetOverride === "playlist" ? "selected" : ""}>Playlist</option>
           <option value="likes" ${p.targetOverride === "likes" ? "selected" : ""}>Likes</option>
         </select></td>
@@ -256,7 +256,7 @@ $("#pl-body").addEventListener("change", (e) => {
   if (e.target.classList.contains("pl-target")) {
     p.targetOverride = e.target.value || null;
     if (p.targetOverride === "playlist" && (p.trackCount ?? p.count ?? 0) > jobs.LIMIT) {
-      toast(`"${p.title}" có hơn ${jobs.LIMIT} bài: SoundCloud chỉ nhận ${jobs.LIMIT} bài đầu.`, 6000);
+      toast(`"${p.title}" has more than ${jobs.LIMIT} tracks: SoundCloud only takes the first ${jobs.LIMIT}.`, 6000);
     }
   }
   persist.savePlaylist(p);
@@ -272,42 +272,42 @@ $("#chk-all").onchange = (e) => {
 
 $("#btn-library").onclick = () =>
   runJob("load", async () => {
-    $("#load-status").textContent = "Đang đọc thư viện…";
+    $("#load-status").textContent = "Reading your library…";
     const n = await jobs.loadLibrary(ctx);
-    $("#load-status").textContent = `Thấy ${n} playlist. Chọn playlist rồi bấm "Tải bài".`;
+    $("#load-status").textContent = `Found ${n} playlists. Tick the ones you want, then click "Load tracks".`;
     renderPlaylists();
   });
 
 $("#btn-add-link").onclick = () =>
   runJob("load", async () => {
     const ref = $("#link-input").value.trim();
-    if (!ref) return toast("Dán link playlist trước đã");
-    $("#load-status").textContent = "Đang đọc playlist…";
+    if (!ref) return toast("Paste a playlist link first");
+    $("#load-status").textContent = "Reading the playlist…";
     const p = await jobs.addPlaylistByRef(ctx, ref);
     $("#link-input").value = "";
-    $("#load-status").textContent = `Đã thêm "${p.title}" (${p.trackCount} bài).`;
+    $("#load-status").textContent = `Added "${p.title}" (${p.trackCount} tracks).`;
   });
 
 const loadJob = (force) => () =>
   runJob("load", async (runner) => {
     const n = await jobs.loadTracks(ctx, runner, { force });
-    $("#load-status").textContent = n ? `Đã tải bài của ${n} playlist. Sang bước 2.` : "Không có playlist nào cần tải (đã tải hết).";
+    $("#load-status").textContent = n ? `Loaded tracks of ${n} playlists. Go to step 2.` : "Nothing to load (all selected playlists are loaded).";
   });
 $("#btn-load").onclick = loadJob(false);
 $("#btn-reload").onclick = loadJob(true);
 
-// ---------------------------------------------------------------- 2. tìm bài
+// ---------------------------------------------------------------- 2. match
 function renderMatchStats() {
   const c = statusCounts();
   const done = c.total - c.todo;
   $("#match-stats").innerHTML = [
-    ["Tổng số bài", c.total],
-    ["✅ Tự khớp", c.ok],
-    ["⚠️ Cần duyệt", c.review],
-    ["❌ Không thấy", c.notfound],
-    ["👍 Đã duyệt", c.manual],
-    ["💥 Lỗi", c.error],
-    ["Còn lại", c.todo],
+    ["Total tracks", c.total],
+    ["✅ Matched", c.ok],
+    ["⚠️ To review", c.review],
+    ["❌ Not found", c.notfound],
+    ["👍 Approved", c.manual],
+    ["💥 Errors", c.error],
+    ["Remaining", c.todo],
   ]
     .map(([k, v]) => `<div class="stat"><span class="muted">${k}</span><b>${v}</b></div>`)
     .join("");
@@ -316,7 +316,7 @@ function renderMatchStats() {
 
 $("#btn-match").onclick = () =>
   runJob("match", async (runner) => {
-    if (!jobs.ordered(state).some((p) => p.selected && p.loaded)) throw new Error("Chưa tải bài của playlist nào (bước 1)");
+    if (!jobs.ordered(state).some((p) => p.selected && p.loaded)) throw new Error("No playlist tracks loaded yet (step 1)");
     const retry = [];
     if ($("#retry-notfound").checked) retry.push("notfound");
     if ($("#retry-error").checked) retry.push("error");
@@ -324,15 +324,15 @@ $("#btn-match").onclick = () =>
     await jobs.matchAll(ctx, runner, { retry });
   });
 
-// ---------------------------------------------------------------- 3. duyệt
+// ---------------------------------------------------------------- 3. review
 const PAGE = 30;
 let reviewFilter = "review";
 let reviewPage = 0;
 
 function candRow(key, c, i, chosen) {
   return `<div class="cand ${chosen ? "chosen" : ""}">
-    <button class="small" data-act="choose" data-key="${esc(key)}" data-i="${i}" ${chosen ? "disabled" : ""}>${chosen ? "Đang chọn" : "Chọn"}</button>
-    <div><a href="${esc(c.url)}" target="_blank" title="Nghe thử trên SoundCloud">▶</a>
+    <button class="small" data-act="choose" data-key="${esc(key)}" data-i="${i}" ${chosen ? "disabled" : ""}>${chosen ? "Chosen" : "Choose"}</button>
+    <div><a href="${esc(c.url)}" target="_blank" title="Listen on SoundCloud">▶</a>
       ${esc(c.user)} – ${esc(c.title)} <span class="muted">${fmtDur(c.duration)}</span>
       <div class="why">${c.status ? ICON[c.status] : ""} ${c.score ?? ""} ${esc(c.reason || "")}</div></div>
   </div>`;
@@ -360,23 +360,23 @@ function renderReview() {
               <b>${esc(t.title)}</b>
               <span>${esc(t.artists.join(", "))} <span class="muted">${fmtDur(t.duration)}</span></span>
               <div class="muted">${esc(playlists.join(", "))}
-                ${t.videoId ? ` · <a href="https://music.youtube.com/watch?v=${esc(t.videoId)}" target="_blank">nghe trên YT</a>` : ""}</div>
+                ${t.videoId ? ` · <a href="https://music.youtube.com/watch?v=${esc(t.videoId)}" target="_blank">listen on YT</a>` : ""}</div>
               <div><span class="badge">${ICON[m.status]} ${esc(m.status)}</span></div>
             </div>
             <div>
-              <div class="cands">${cands.length ? cands.map((c, i) => candRow(key, c, i, m.best?.id === c.id && ["ok", "manual"].includes(m.status))).join("") : `<span class="muted">${esc(m.reason || "Không có ứng viên")}</span>`}</div>
+              <div class="cands">${cands.length ? cands.map((c, i) => candRow(key, c, i, m.best?.id === c.id && ["ok", "manual"].includes(m.status))).join("") : `<span class="muted">${esc(m.reason || "No candidates")}</span>`}</div>
               <div class="actions">
-                ${m.status === "review" && m.best ? `<button class="small primary" data-act="accept" data-key="${esc(key)}">Nhận bài đầu</button>` : ""}
-                ${m.status !== "skip" ? `<button class="small" data-act="skip" data-key="${esc(key)}">Bỏ bài này</button>` : ""}
-                <button class="small ghost" data-act="research" data-key="${esc(key)}" title="Xoá kết quả, bước 2 sẽ tìm lại">Tìm lại</button>
-                <input class="small link" placeholder="dán link soundcloud.com/… nếu bạn tự tìm được" size="40" data-key="${esc(key)}">
-                <button class="small" data-act="link" data-key="${esc(key)}">Dùng link</button>
+                ${m.status === "review" && m.best ? `<button class="small primary" data-act="accept" data-key="${esc(key)}">Accept top match</button>` : ""}
+                ${m.status !== "skip" ? `<button class="small" data-act="skip" data-key="${esc(key)}">Skip this track</button>` : ""}
+                <button class="small ghost" data-act="research" data-key="${esc(key)}" title="Clear the result so step 2 searches again">Search again</button>
+                <input class="small link" placeholder="paste a soundcloud.com/… link if you found it yourself" size="40" data-key="${esc(key)}">
+                <button class="small" data-act="link" data-key="${esc(key)}">Use link</button>
               </div>
             </div>
           </div>`;
         })
         .join("")
-    : `<p class="muted">Không có bài nào ở mục này.</p>`;
+    : `<p class="muted">No tracks in this group.</p>`;
   $("#review-pager").innerHTML =
     pages > 1
       ? Array.from({ length: pages }, (_, i) => `<button class="small ${i === reviewPage ? "active" : ""}" data-page="${i}">${i + 1}</button>`).join("")
@@ -428,10 +428,10 @@ $("#review-list").addEventListener("click", async (e) => {
   }
 });
 
-// ---------------------------------------------------------------- 4. đẩy lên
+// ---------------------------------------------------------------- 4. push
 const progressCell = (done, total) =>
   `<span class="mini"><div style="width:${total ? (100 * done) / total : 0}%"></div></span> ${done}/${total}`;
-const scLink = (p) => (p.scPlaylistUrl ? `<a href="${esc(p.scPlaylistUrl)}" target="_blank">mở playlist ↗</a>` : "");
+const scLink = (p) => (p.scPlaylistUrl ? `<a href="${esc(p.scPlaylistUrl)}" target="_blank">open playlist ↗</a>` : "");
 
 function renderPush() {
   const plan = jobs.pushPlan(state);
@@ -447,24 +447,24 @@ function renderPush() {
       </tr>`,
         )
         .join("")
-    : `<tr><td colspan="5" class="muted">Chưa có playlist nào đã tải bài và được chọn.</td></tr>`;
+    : `<tr><td colspan="5" class="muted">No selected playlist has loaded tracks yet.</td></tr>`;
 }
 
 $("#btn-selftest").onclick = () =>
   runJob("push", async () => {
     await ensureTab("sc");
     await jobs.selftest(ctx, (t) => log("push", t));
-    log("push", "Kiểm tra OK: có thể bắt đầu đẩy lên.");
-    toast("Kiểm tra OK ✓");
+    log("push", "Test passed: you can start pushing.");
+    toast("Test passed ✓");
   });
 
 $("#btn-push").onclick = () => {
   const plan = jobs.pushPlan(state).filter((x) => x.ids.length);
-  if (!plan.length) return toast("Chưa có bài nào đã khớp để đẩy lên");
+  if (!plan.length) return toast("No matched tracks to push yet");
   const nPl = plan.filter((x) => x.target === "playlist").length;
   const nLike = plan.filter((x) => x.target === "likes").reduce((a, x) => a + x.ids.filter((id) => !state.likes.has(id)).length, 0);
   const sharing = $("#opt-sharing").value;
-  const msg = `Sẽ tạo/cập nhật ${nPl} playlist (${sharing === "private" ? "riêng tư" : "CÔNG KHAI"}) và like ${nLike} bài trên SoundCloud.\n\nBắt đầu?`;
+  const msg = `This will create/update ${nPl} playlists (${sharing === "private" ? "private" : "PUBLIC"}) and like ${nLike} tracks on SoundCloud.\n\nStart?`;
   if (!confirm(msg)) return;
   runJob("push", async (runner) => {
     await ensureTab("sc");
@@ -490,7 +490,7 @@ $("#banner-open").onclick = async () => {
   await chrome.windows.update(tab.windowId, { focused: true });
 };
 
-// ---------------------------------------------------------------- sao lưu
+// ---------------------------------------------------------------- backup
 $("#btn-backup").onclick = async () => {
   const data = await db.exportAll();
   const a = document.createElement("a");
@@ -501,7 +501,7 @@ $("#btn-backup").onclick = async () => {
 };
 $("#file-restore").onchange = async (e) => {
   const f = e.target.files[0];
-  if (!f || !confirm("Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu này?")) return;
+  if (!f || !confirm("Replace all current data with this backup?")) return;
   try {
     await db.importAll(JSON.parse(await f.text()));
     location.reload();
@@ -510,12 +510,12 @@ $("#file-restore").onchange = async (e) => {
   }
 };
 $("#btn-wipe").onclick = async () => {
-  if (!confirm("Xoá toàn bộ playlist, kết quả tìm và lịch sử like đã lưu trong extension? (Không đụng gì trên SoundCloud/YouTube)")) return;
+  if (!confirm("Delete all playlists, match results and like history stored in the extension? (Nothing on SoundCloud/YouTube is touched.)")) return;
   await db.wipe();
   location.reload();
 };
 
-// ---------------------------------------------------------------- điều hướng
+// ---------------------------------------------------------------- navigation
 function showStep(n) {
   $$(".steps button").forEach((b) => b.classList.toggle("active", b.dataset.step === String(n)));
   $$("section[data-panel]").forEach((s) => (s.hidden = s.dataset.panel !== String(n)));
@@ -548,12 +548,12 @@ function renderAll() {
   renderNav();
 }
 
-// ---------------------------------------------------------------- khởi động
+// ---------------------------------------------------------------- start-up
 if (state.settings.sharing) $("#opt-sharing").value = state.settings.sharing;
 if (state.settings.likeInterval) $("#opt-like-interval").value = state.settings.likeInterval;
 renderAll();
 renderControls();
 window.addEventListener("beforeunload", (e) => {
-  if (current) e.preventDefault(); // nhắc trước khi đóng tab khi đang chạy
+  if (current) e.preventDefault(); // warn before closing the tab while a job runs
 });
 checkConnections();
