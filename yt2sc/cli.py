@@ -1,6 +1,6 @@
 """yt2sc: chuyển playlist YouTube Music sang SoundCloud.
 
-Thứ tự: setup-yt -> setup-sc -> export -> playlists/target -> match -> review-export/review-import
+Thứ tự: setup-sc -> export --url/--file (hoặc setup-yt -> export) -> playlists/target -> match -> review-export/review-import
         -> selftest -> import --dry-run -> import --go
 """
 import argparse
@@ -52,22 +52,56 @@ def cmd_setup_sc(args):
 
 
 # ---------------------------------------------------------------- export
+def _store(conn, pid, title, tracks, include_liked=False):
+    existing = conn.execute("SELECT ord FROM playlists WHERE yt_id = ?", (pid,)).fetchone()
+    ord_ = existing["ord"] if existing else conn.execute("SELECT COALESCE(MAX(ord), 0) + 1 FROM playlists").fetchone()[0]
+    db.save_playlist(conn, pid, title, ord_, tracks)
+    if pid == "LM" and not existing and not include_liked:
+        conn.execute("UPDATE playlists SET target_override = 'skip' WHERE yt_id = 'LM'")
+        conn.commit()
+
+
+def _read_refs(args):
+    refs = list(args.url or [])
+    if args.file:
+        with open(args.file, encoding="utf-8") as f:
+            refs += [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    return refs
+
+
 def cmd_export(args):
     conn = db.connect()
+    refs = _read_refs(args)
+    if refs:
+        client = yt.client(auth=False)
+        total = done = 0
+        for ref in refs:
+            try:
+                p = yt.get_playlist_by_url(client, ref)
+            except ValueError as e:
+                print(f"  ! {e}")
+                continue
+            _store(conn, p["id"], p["title"], p["tracks"])
+            done += 1
+            total += len(p["tracks"])
+            warn = ""
+            if p["count"] and len(p["tracks"]) < p["count"]:
+                warn = f"  (YT báo {p['count']} bài; thiếu bài thường là bài đã bị gỡ/ẩn)"
+            print(f"  {p['title']}: {len(p['tracks'])} bài{warn}")
+        print(f"\nĐã lưu {done}/{len(refs)} playlist, {total} bài. Xem lại: yt2sc playlists")
+        if done < len(refs):
+            sys.exit(1)
+        return
+
     client = yt.client()
     pls = yt.list_playlists(client)
     if args.playlist:
         wanted = set(args.playlist)
         pls = [p for p in pls if p["id"] in wanted or p["title"] in wanted]
     total = 0
-    for i, p in enumerate(pls):
+    for p in pls:
         tracks = yt.get_tracks(client, p["id"])
-        existing = conn.execute("SELECT ord FROM playlists WHERE yt_id = ?", (p["id"],)).fetchone()
-        ord_ = existing["ord"] if existing else (conn.execute("SELECT COALESCE(MAX(ord), 0) + 1 FROM playlists").fetchone()[0])
-        db.save_playlist(conn, p["id"], p["title"], ord_, tracks)
-        if p["id"] == "LM" and not existing and not args.include_liked:
-            conn.execute("UPDATE playlists SET target_override = 'skip' WHERE yt_id = 'LM'")
-            conn.commit()
+        _store(conn, p["id"], p["title"], tracks, args.include_liked)
         total += len(tracks)
         print(f"  {p['title']}: {len(tracks)} bài")
     print(f"\nĐã lưu {len(pls)} playlist, {total} bài. Xem lại: yt2sc playlists")
@@ -231,7 +265,9 @@ def main(argv=None):
     sub.add_parser("setup-sc", help="đăng nhập SoundCloud (dán cookie oauth_token)").set_defaults(fn=cmd_setup_sc)
 
     s = sub.add_parser("export", help="tải danh sách bài từ YouTube Music về máy")
-    s.add_argument("--playlist", nargs="*", help="chỉ lấy các playlist này (ID hoặc tên)")
+    s.add_argument("--url", nargs="*", help="link playlist Công khai/Không công khai (không cần đăng nhập)")
+    s.add_argument("--file", help="file text, mỗi dòng một link playlist (dòng # là ghi chú)")
+    s.add_argument("--playlist", nargs="*", help="(cần setup-yt) chỉ lấy các playlist này trong thư viện (ID hoặc tên)")
     s.add_argument("--include-liked", action="store_true", help="chuyển cả 'Liked Music' (mặc định skip)")
     s.set_defaults(fn=cmd_export)
 
