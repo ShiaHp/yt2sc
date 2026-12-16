@@ -81,7 +81,8 @@ function trackIndex() {
     if (!p.selected) continue;
     for (const t of state.tracks.get(p.id) || []) {
       if (!idx.has(t.key)) idx.set(t.key, { track: t, playlists: [] });
-      idx.get(t.key).playlists.push(p.title);
+      const names = idx.get(t.key).playlists;
+      if (!names.includes(p.title)) names.push(p.title);
     }
   }
   return idx;
@@ -200,14 +201,22 @@ async function checkConnections() {
     ytPill.textContent = "YT Music: đã đăng nhập ✓";
     ytPill.classList.add("ok");
   } else {
-    ytPill.textContent = `YT Music: ${y.reason?.message || "chưa đăng nhập"}`;
+    const msg = y.reason?.message || "";
+    ytPill.textContent = /error page|Cannot access|ERR_/i.test(msg)
+      ? "YT Music: không mở được music.youtube.com (mạng chặn?)"
+      : `YT Music: ${msg || "chưa đăng nhập"}`;
+    ytPill.title = msg;
     ytPill.classList.add("bad");
   }
   if (s.status === "fulfilled") {
     scPill.textContent = `SoundCloud: ${s.value.username} ✓`;
     scPill.classList.add("ok");
   } else {
-    scPill.textContent = `SoundCloud: ${s.reason?.message || "lỗi"}`;
+    const msg = s.reason?.message || "";
+    scPill.textContent = /error page|Cannot access|ERR_/i.test(msg)
+      ? "SoundCloud: không mở được soundcloud.com"
+      : `SoundCloud: ${msg || "lỗi"}`;
+    scPill.title = msg;
     scPill.classList.add("bad");
   }
 }

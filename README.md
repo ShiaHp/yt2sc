@@ -8,6 +8,16 @@ Chuyển playlist YouTube Music sang SoundCloud, không giới hạn số bài, 
 - Playlist > 500 bài (SoundCloud chỉ cho 500 bài/playlist) → **Like** từng bài. Đổi được cho từng playlist.
 - Tiến độ lưu trong trình duyệt: tạm dừng, đóng tab, mở lại vẫn chạy tiếp; chạy lại không tạo trùng, không like lại.
 
+## Giao diện
+
+Ảnh chụp với **dữ liệu demo** (không phải tài khoản thật):
+
+| 1. Chọn playlist | 2. Tìm bài |
+|---|---|
+| ![Chọn playlist](docs/1-playlist.png) | ![Tìm bài](docs/2-tim-bai.png) |
+| **3. Duyệt bài nghi ngờ** | **4. Đẩy lên SoundCloud** |
+| ![Duyệt](docs/3-duyet.png) | ![Đẩy lên](docs/4-day-len.png) |
+
 ## Quy tắc khớp bài
 
 | Trên YT Music | Nhận trên SoundCloud | Bỏ |
@@ -20,7 +30,7 @@ Bài gần đúng (bản live/acoustic, MV dài hơn 15–45s, người đăng l
 
 ## Cài đặt (Chrome, Edge, Brave; Mac / Linux / Windows)
 
-1. Tải code: `git clone https://gitlab.com/LucasNguyenTVF/yt2sc.git` (hoặc tải zip rồi giải nén).
+1. Tải code: `git clone https://github.com/ShiaHp/yt2sc.git` (hoặc tải zip rồi giải nén).
 2. Mở `chrome://extensions`, bật **Developer mode** (góc phải trên).
 3. Bấm **Load unpacked** → chọn thư mục `yt2sc/extension`.
 4. Ghim icon yt2sc lên thanh công cụ, bấm vào để mở trang yt2sc.
