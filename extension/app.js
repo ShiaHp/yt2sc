@@ -320,8 +320,10 @@ $("#btn-match").onclick = () =>
     const retry = [];
     if ($("#retry-notfound").checked) retry.push("notfound");
     if ($("#retry-error").checked) retry.push("error");
+    const strict = $("#opt-strict").checked;
+    await db.saveSetting("strict", strict);
     await ensureTab("sc");
-    await jobs.matchAll(ctx, runner, { retry });
+    await jobs.matchAll(ctx, runner, { retry, strict });
   });
 
 // ---------------------------------------------------------------- 3. review
@@ -550,6 +552,7 @@ function renderAll() {
 
 // ---------------------------------------------------------------- start-up
 if (state.settings.sharing) $("#opt-sharing").value = state.settings.sharing;
+$("#opt-strict").checked = !!state.settings.strict;
 if (state.settings.likeInterval) $("#opt-like-interval").value = state.settings.likeInterval;
 renderAll();
 renderControls();

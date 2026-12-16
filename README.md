@@ -31,8 +31,20 @@ Taken with **demo data** (not a real account):
 Near misses (live/acoustic versions, music-video rips 15–45 s longer, unknown uploaders) go to ⚠️ **To review**:
 listen and pick in the UI.
 
-Titles in Vietnamese are handled too (diacritics are folded for comparison, and Vietnamese version words such as
-"beat gốc" or "tone nam/nữ" are recognised).
+### Japanese music
+
+- Japanese version words are recognised: 歌ってみた / カバー / 弾いてみた and `ver.<name>` (covers), inst / インスト /
+  オフボーカル / カラオケ (instrumentals), TV size / TVサイズ (anime short versions), THE FIRST TAKE / ライブ (live),
+  dubs and other-language versions, `+5%` speed changes.
+- Full-width text and 「」『』 title quotes are normalised (`ドライフラワー／優里`, `YOASOBI「夜に駆ける」`, `ＫＩＮＧ`).
+- Kana titles and names are also compared in romaji (`うっせぇわ` ↔ `Usseewa`). Kanji are not romanised.
+- A leading `【other name】` on a SoundCloud title (`【Yugo Asuma】うっせぇわ`) usually means someone else's cover: it
+  goes to review instead of being accepted.
+- Many Japanese uploads on SoundCloud are covers that never say "cover". Tick **only auto-accept uploads by the
+  artist** in step 2 to send every reupload to review; you then approve the right ones by ear.
+
+Vietnamese titles are handled too (diacritics are folded for comparison, and version words such as "beat gốc" or
+"tone nam/nữ" are recognised).
 
 ## Install (Chrome, Edge, Brave; macOS / Linux / Windows)
 

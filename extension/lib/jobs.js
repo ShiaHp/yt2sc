@@ -132,7 +132,7 @@ function saveMatch(ctx, m) {
   return m;
 }
 
-export async function matchAll(ctx, runner, { retry = [] } = {}) {
+export async function matchAll(ctx, runner, { retry = [], strict = false } = {}) {
   const todo = todoTracks(ctx.state, retry);
   ctx.emit("match-start", { total: todo.length });
   for (let i = 0; i < todo.length; i++) {
@@ -141,7 +141,7 @@ export async function matchAll(ctx, runner, { retry = [] } = {}) {
     const src = { title: t.title, artists: t.artists, duration: t.duration };
     let r;
     try {
-      r = await matchTrack((q) => ctx.sc.searchTracks(q), src);
+      r = await matchTrack((q) => ctx.sc.searchTracks(q), src, { strict });
     } catch (e) {
       if (e instanceof Stopped) throw e;
       r = { status: "error", best: null, score: null, reason: String(e.message || e).slice(0, 200), top: [] };
