@@ -1,4 +1,4 @@
+node_modules/
+*.zip
+yt2sc-backup-*.json
 __pycache__/
-*.egg-info/
-.venv/
-*.csv

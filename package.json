@@ -1,0 +1,10 @@
+{
+  "name": "yt2sc",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Extension Chrome chuyển playlist YouTube Music sang SoundCloud",
+  "scripts": {
+    "test": "node --test test-js/*.test.mjs"
+  }
+}

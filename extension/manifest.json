@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "yt2sc: YouTube Music → SoundCloud",
+  "short_name": "yt2sc",
+  "version": "0.2.0",
+  "description": "Chuyển playlist YouTube Music sang SoundCloud: tìm bài, duyệt, tạo playlist / like. Chạy bằng phiên đăng nhập của chính bạn.",
+  "minimum_chrome_version": "116",
+  "permissions": ["scripting", "tabs", "cookies", "storage", "unlimitedStorage"],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "https://soundcloud.com/*",
+    "https://api-v2.soundcloud.com/*",
+    "https://a-v2.sndcdn.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Mở yt2sc" }
+}
